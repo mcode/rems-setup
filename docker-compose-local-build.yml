@@ -6,8 +6,8 @@ services:
     ports:
       - '8180:8080'
     environment:
-      - KEYCLOAK_ADMIN=admin
-      - KEYCLOAK_ADMIN_PASSWORD=admin
+      - KC_BOOTSTRAP_ADMIN_USERNAME=admin
+      - KC_BOOTSTRAP_ADMIN_PASSWORD=admin
       - DB_VENDOR=h2
     volumes:
       - rems_dev_keycloak-data:/opt/keycloak/data/
@@ -15,6 +15,9 @@ services:
     build:
       context: ../test-ehr
       dockerfile: Dockerfile.keycloak
+      args:
+        KEYCLOAK_REGISTRY: ${KEYCLOAK_REGISTRY:-artifacts.mitre.org/docker}
+        MAVEN_REPO: ${MAVEN_REPO:-https://artifacts.mitre.org/artifactory/java}
 
   test-ehr:
     container_name: rems_dev_test-ehr

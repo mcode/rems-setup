@@ -378,6 +378,17 @@ docker compose -f docker-compose-dev.yml build --no-cache --pull [<service_name1
 docker compose -f docker-compose-dev.yml up --force-recreate  [<service_name1> <service_name2> ...]
 ```
 
+After a Node or dependency upgrade, an existing `node_modules` volume can keep old dependencies even after a clean image build. Remove only the dependency volume for the affected service. For example, for REMS Admin, identify the exact Compose-managed volume and confirm its project before removing the container and volume:
+
+```bash
+docker volume ls --filter label=com.docker.compose.volume=rems_dev_rems-admin-nodeModules
+docker compose -f docker-compose-dev.yml rm --stop --force rems-administrator
+docker volume rm "$dependency_volume"  # Set this to the exact volume name listed above.
+docker compose -f docker-compose-dev.yml build --no-cache --pull rems-administrator
+```
+
+Reserve `docker compose -f docker-compose-dev.yml down -v` for a disposable stack. It removes Compose-managed volumes, including the local Keycloak and MongoDB data. If you also need to reset the external file-sync volumes, run `docker-sync clean` before rebuilding.
+
 After rebuilding images and containers, start docker-sync normally.
 
 You may need to first type <kbd>Control-C</kbd> to stop running the `docker-compose up` command (containers running
