@@ -20,9 +20,10 @@ Request Generator defaults to direct PPA lookup with locator mode enabled (`VITE
     - `COMPOSE_PROJECT_NAME`
   - docker-compose.yml, docker-compose-dev.yml, docker-compose-local-build.yml
     - keycloak
-      - `KEYCLOAK_ADMIN`
-      - `KEYCLOAK_ADMIN_PASSWORD`
+      - `KC_BOOTSTRAP_ADMIN_USERNAME` and `KC_BOOTSTRAP_ADMIN_PASSWORD` set the first Keycloak administrator when the server starts with an empty database.
       - `DB_VENDOR`
+      - `KEYCLOAK_REGISTRY` selects the base image registry when the dev or local-build Compose file builds Keycloak.
+      - `MAVEN_REPO` supplies the repository for the two patched JARs during that build and defaults to Maven Central. MITRE developers can export their internal Artifactory Maven proxy as `MAVEN_REPO`.
     - test-ehr
       - `oauth_token`
     - request-generator

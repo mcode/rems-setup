@@ -15,6 +15,9 @@ services:
     build:
       context: ../test-ehr
       dockerfile: Dockerfile.keycloak
+      args:
+        KEYCLOAK_REGISTRY: ${KEYCLOAK_REGISTRY:-artifacts.mitre.org/docker}
+        MAVEN_REPO: ${MAVEN_REPO:-https://repo.maven.apache.org/maven2}
 
   test-ehr:
     container_name: rems_dev_test-ehr
