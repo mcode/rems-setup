@@ -39,6 +39,7 @@ async function selectChoice(page: Page, label: string | RegExp, value: string) {
 
 test("Spravato enrollments prefill and unlock patient monitoring", async ({
   page,
+  request,
 }, testInfo) => {
   test.setTimeout(180_000);
   const browserErrors: string[] = [];
@@ -51,11 +52,14 @@ test("Spravato enrollments prefill and unlock patient monitoring", async ({
 
   await page.goto(requestGenerator);
   await page.getByRole("button", { name: /Launch/ }).click();
-  await testUtilKeycloakLogin({ page });
-  await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("button", { name: "Clear In-Progress Forms" }).click();
-  await page.getByRole("button", { name: "Reset REMS-Admin Database" }).click();
-  await page.getByRole("button", { name: "Reconnect EHR" }).click();
+  await testUtilKeycloakLogin({
+    page,
+    username: process.env.SPRAVATO_E2E_USERNAME,
+    password: process.env.SPRAVATO_E2E_PASSWORD,
+  });
+  const remsAdmin = process.env.REMS_ADMIN_URL || "http://localhost:8090";
+  const reset = await request.post(remsAdmin + "/etasu/reset");
+  expect(reset.ok()).toBeTruthy();
   await page.getByRole("button", { name: "Select a Patient" }).click();
   await page.getByLabel("Search").fill("John Snow");
   await page.getByRole("option", { name: "John Snow" }).click();
@@ -82,6 +86,8 @@ test("Spravato enrollments prefill and unlock patient monitoring", async ({
     captureErrors(form);
     await expect(form).toHaveTitle("REMS SMART on FHIR app");
     await expect(form.getByText(/Form Loaded:/)).toBeVisible();
+    const unfilledOnly = form.locator('input[id^="filterCheckbox"]');
+    if (await unfilledOnly.isChecked()) await unfilledOnly.uncheck();
     await expectPrefill(form, prefill);
     await testInfo.attach(screenshot, {
       body: await form.screenshot({ fullPage: true }),
