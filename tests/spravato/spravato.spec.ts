@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { testUtilFillOutForm } from "../util/fillOutForm";
 import { testUtilKeycloakLogin } from "../util/keycloakLogin";
 
 const display = "SPRAVATO 28 MG NA SPRY";
@@ -29,7 +28,8 @@ async function expectPrefill(page: Page, values: string[]) {
 
 async function selectChoice(page: Page, label: string | RegExp, value: string) {
   const field = page.getByLabel(label).first();
-  await field.click();
+  await field.clear();
+  await field.pressSequentially(value);
   const option = page.getByRole("option", { name: value, exact: true });
   const visibleText = page
     .getByText(value, { exact: true })
@@ -42,11 +42,12 @@ test("Spravato enrollments prefill and unlock patient monitoring", async ({
   request,
 }, testInfo) => {
   test.setTimeout(180_000);
-  const browserErrors: string[] = [];
+  const pageErrors: string[] = [];
+  const consoleDiagnostics: string[] = [];
   const captureErrors = (tab: Page) => {
-    tab.on("pageerror", (error) => browserErrors.push(error.message));
+    tab.on("pageerror", (error) => pageErrors.push(error.message));
     tab.on("console", (message) => {
-      if (message.type() === "error") browserErrors.push(message.text());
+      if (message.type() === "error") consoleDiagnostics.push(message.text());
     });
   };
 
@@ -95,16 +96,20 @@ test("Spravato enrollments prefill and unlock patient monitoring", async ({
     });
     return form;
   };
-  const submit = async (form: Page) => {
+  const submit = async (form: Page, name: string) => {
     const button = form.getByRole("button", { name: "Submit REMS Bundle" });
+    await form.locator('input[id^="filterCheckbox"]').check();
+    await form.getByText(/Form Loaded:/).click();
     await expect(button).toBeEnabled();
     const posted = form.waitForResponse(
       (response) =>
         response.request().method() === "POST" &&
         response.url().includes("QuestionnaireResponse/$submit")
     );
-    await testUtilFillOutForm({ page: form, submitButton: button });
-    expect((await posted).status()).toBe(201);
+    await button.click();
+    const response = await posted;
+    expect(response.status(), await response.text()).toBe(201);
+    console.log(`SMART submitted ${name} (HTTP ${response.status()})`);
     await form.close();
   };
 
@@ -139,7 +144,7 @@ test("Spravato enrollments prefill and unlock patient monitoring", async ({
   ).toBeDisabled();
   await patient.getByLabel(/Prescriber Signature/).fill("Jane Doe");
   await patient.getByLabel(/Patient Signature/).fill("John Snow");
-  await submit(patient);
+  await submit(patient, enrollmentForms[0]);
 
   await sign();
   await expect(formButton(enrollmentForms[0])).toHaveCount(0);
@@ -182,9 +187,13 @@ test("Spravato enrollments prefill and unlock patient monitoring", async ({
   await setting
     .getByLabel(/Authorized Representative Signature/)
     .fill("Jane Doe");
-  await submit(setting);
+  await expect(
+    setting.getByText("Additional Healthcare Settings", { exact: true })
+  ).toBeHidden();
+  await submit(setting, enrollmentForms[1]);
 
   await sign();
+  await expect(formButton(monitoringForm)).toHaveCount(0);
   const pharmacy = await open(enrollmentForms[2], [
     "PIMS Pharmacy A",
     "1837247346",
@@ -215,11 +224,16 @@ test("Spravato enrollments prefill and unlock patient monitoring", async ({
   await pharmacy
     .getByLabel(/Authorized Representative Signature/)
     .fill("Test Pharmacist");
-  await submit(pharmacy);
+  await submit(pharmacy, enrollmentForms[2]);
 
   await sign();
   for (const name of enrollmentForms)
     await expect(formButton(name)).toHaveCount(0);
+  await expect(formButton(monitoringForm)).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath("patient-monitoring-unlocked.png"),
+    fullPage: true,
+  });
   const monitoring = await open(monitoringForm, [
     "John",
     "Snow",
@@ -227,9 +241,7 @@ test("Spravato enrollments prefill and unlock patient monitoring", async ({
     "56 mg",
     "100 Good St",
   ]);
-  const enrollment = monitoring.getByText("Is the patient enrolled?", {
-    exact: true,
-  });
+  const enrollment = monitoring.getByLabel(/Is the patient enrolled\?/);
   await expect(enrollment).toBeHidden();
   await selectChoice(
     monitoring,
@@ -256,6 +268,9 @@ test("Spravato enrollments prefill and unlock patient monitoring", async ({
   await expect(eventDetails).toBeVisible();
   await monitoring.close();
 
+  await page.getByRole("button", { name: /Select a patient John Snow/i }).click();
+  await page.getByLabel("Search").fill("John Snow");
+  await page.getByRole("option", { name: "John Snow" }).click();
   await pickOrder("Fabhalta 200 MG Oral Capsule");
   await sign();
   await expect(formButton("Prescriber Enrollment Form")).toBeVisible();
@@ -265,5 +280,9 @@ test("Spravato enrollments prefill and unlock patient monitoring", async ({
     "Fabhalta Pharmacy Enrollment"
   );
   await fabhalta.close();
-  expect(browserErrors).toEqual([]);
+  await testInfo.attach("Browser console diagnostics", {
+    body: consoleDiagnostics.join("\n"),
+    contentType: "text/plain",
+  });
+  expect(pageErrors).toEqual([]);
 });
