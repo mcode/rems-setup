@@ -10,7 +10,7 @@ export async function testUtilKeycloakLogin(props: { page: Page; username?: stri
   
   await page.waitForLoadState("networkidle");
   await page.getByLabel("Username or email").fill(username);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   const submitButton = page.getByRole("button", { name: "Sign In" });
   await submitButton.click();
   await expect(submitButton).not.toBeVisible();
