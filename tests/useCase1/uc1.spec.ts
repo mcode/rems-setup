@@ -26,8 +26,8 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
   // 1a. Sign in 
   await page.getByRole('button', { name: /Launch/ }).click();
   const credentials = {
-    username: process.env.SPRAVATO_E2E_USERNAME,
-    password: process.env.SPRAVATO_E2E_PASSWORD,
+    username: process.env.E2E_PRESCRIBER_USERNAME,
+    password: process.env.E2E_PRESCRIBER_PASSWORD,
   };
   await testUtilKeycloakLogin({ page, ...credentials });
 

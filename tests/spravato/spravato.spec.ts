@@ -55,8 +55,8 @@ test("Spravato enrollments prefill and unlock patient monitoring", async ({
   await page.getByRole("button", { name: /Launch/ }).click();
   await testUtilKeycloakLogin({
     page,
-    username: process.env.SPRAVATO_E2E_USERNAME,
-    password: process.env.SPRAVATO_E2E_PASSWORD,
+    username: process.env.E2E_PRESCRIBER_USERNAME,
+    password: process.env.E2E_PRESCRIBER_PASSWORD,
   });
   await expect(page).not.toHaveTitle(/Back Office/);
   const remsAdmin = process.env.REMS_ADMIN_URL || "http://localhost:8090";
@@ -95,8 +95,8 @@ test("Spravato enrollments prefill and unlock patient monitoring", async ({
     if (await login.isVisible()) {
       await testUtilKeycloakLogin({
         page: form,
-        username: process.env.SPRAVATO_E2E_USERNAME,
-        password: process.env.SPRAVATO_E2E_PASSWORD,
+        username: process.env.E2E_PRESCRIBER_USERNAME,
+        password: process.env.E2E_PRESCRIBER_PASSWORD,
       });
     }
     await expect(form).toHaveTitle("REMS SMART on FHIR app");

@@ -1,6 +1,6 @@
 import { Page, expect } from "@playwright/test";
 
-/* Ideally these would be sourced from the testing environment, but constants are fine too. */
+// Local demo defaults are alice / alice. CI supplies a prescriber login.
 const USERNAME = "alice";
 const PASSWORD = "alice";
 

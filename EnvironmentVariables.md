@@ -37,6 +37,7 @@ Request Generator defaults to direct PPA lookup with locator mode enabled (`VITE
       - `VITE_PPA_GENERIC_CANDIDATES`
     - rems-administrator
       - `VSAC_API_KEY`
+      - `MOCK_PHARMACY_ENROLLMENT` defaults to `false`. Set it to `true` to pre-enroll the test pharmacy for Fabhalta and Spravato on startup and reset. Both REMS Admin services accept this setting.
       - `MONGO_DB_NAME`
       - `MONGO_URL`
       - `SERVER_NAME`
@@ -485,7 +486,3 @@ Request Generator defaults to direct PPA lookup with locator mode enabled (`VITE
     - `VITE_USER`
     - `VITE_PASSWORD`
     - `VITE_CLIENT`
-
-### Mock pharmacy enrollment
-
-Set `MOCK_PHARMACY_ENROLLMENT` to `true` on REMS Admin 1 to pre-enroll the test pharmacy for Fabhalta and Spravato on startup and reset. The Compose files default to `false`, so order-sign can return the pharmacy enrollment forms.

@@ -33,26 +33,16 @@ on:
       rems-test-ehr-branch:
         description: 'rems test-ehr branch'     
         required: true
-        default: 'dev'   
+        default: 'dev'
+      rems-directory-branch:
+        description: 'REMS Directory branch'
+        required: true
+        default: 'dev'
 
 jobs:
   test:
-    runs-on: ubuntu-24.04
-    env:
-      PILOT_BRANCH: ${{ github.head_ref == 'spravato-config' && 'spravato-config' || '' }}
+    runs-on: ubuntu-latest
     steps:
-      - name: Output Workflow Inputs 
-        run: | 
-          echo 'Input Variables (defaults to main if not specified):' 
-          echo 'rems set up branch: ${{ github.event.inputs.rems-setup-branch }}' 
-          echo 'rems intermediary branch: ${{ github.event.inputs.rems-intermediary-branch }}' 
-          echo 'test ehr branch: ${{ github.event.inputs.rems-test-ehr-branch }}' 
-          echo 'request generator branch: ${{ github.event.inputs.request-generator-branch }}' 
-          echo 'rems admin branch: ${{ github.event.inputs.rems-admin-branch }}' 
-          echo 'pims branch: ${{ github.event.inputs.pims-branch }}' 
-          echo 'rems smart on fhir branch: ${{ github.event.inputs.rems-smart-on-fhir-branch }}' 
-
-
       - name: Checkout rems-setup
         uses: actions/checkout@v4
         with:
@@ -66,7 +56,7 @@ jobs:
           repository: mcode/rems-intermediary
           path: rems-intermediary
           submodules: true
-          ref: ${{ github.event.inputs.rems-intermediary-branch || env.PILOT_BRANCH }}
+          ref: ${{ github.event.inputs.rems-intermediary-branch || github.base_ref || github.ref_name }}
   
 
       - name: Checkout test-ehr repo
@@ -74,14 +64,14 @@ jobs:
         with:
           repository: mcode/test-ehr
           path: test-ehr
-          ref: ${{ github.event.inputs.rems-test-ehr-branch || env.PILOT_BRANCH }}
+          ref: ${{ github.event.inputs.rems-test-ehr-branch || github.base_ref || github.ref_name }}
 
       - name: Checkout request-generator repo
         uses: actions/checkout@v4
         with:
           repository: mcode/request-generator
           path: request-generator
-          ref: ${{ github.event.inputs.request-generator-branch || env.PILOT_BRANCH }}
+          ref: ${{ github.event.inputs.request-generator-branch || github.base_ref || github.ref_name }}
 
       - name: Checkout rems-admin repo
         uses: actions/checkout@v4
@@ -89,14 +79,14 @@ jobs:
           repository: mcode/rems-admin
           path: rems-admin
           submodules: true
-          ref: ${{ github.event.inputs.rems-admin-branch || env.PILOT_BRANCH }}
+          ref: ${{ github.event.inputs.rems-admin-branch || github.base_ref || github.ref_name }}
 
       - name: Checkout pims repo
         uses: actions/checkout@v4
         with:
           repository: mcode/pims
           path: pims
-          ref: ${{ github.event.inputs.pims-branch || env.PILOT_BRANCH }}
+          ref: ${{ github.event.inputs.pims-branch || github.base_ref || github.ref_name }}
 
       - name: Checkout rems-smart-on-fhir repo
         uses: actions/checkout@v4
@@ -104,14 +94,14 @@ jobs:
           repository: mcode/rems-smart-on-fhir
           path: rems-smart-on-fhir
           submodules: true
-          ref: ${{ github.event.inputs.rems-smart-on-fhir-branch || env.PILOT_BRANCH }}
+          ref: ${{ github.event.inputs.rems-smart-on-fhir-branch || github.base_ref || github.ref_name }}
 
       - name: Checkout rems-directory repo
         uses: actions/checkout@v4
         with:
           repository: mcode/rems-directory
           path: rems-directory
-          ref: ${{ env.PILOT_BRANCH }}
+          ref: ${{ github.event.inputs.rems-directory-branch || github.base_ref || github.ref_name }}
 
       - name: Build containers
         run: docker compose -f docker-compose-local-build.yml build --no-cache --pull	
@@ -122,8 +112,7 @@ jobs:
           KEYCLOAK_REGISTRY: docker.io
           MAVEN_REPO: https://repo.maven.apache.org/maven2
 
-      - name: Prepare the Spravato prescriber login
-        if: env.PILOT_BRANCH == 'spravato-config'
+      - name: Prepare the E2E prescriber login
         working-directory: ./rems-setup
         run: |
           python3 - <<'PYFIXTURE'
@@ -141,8 +130,8 @@ jobs:
           realm_file.write_text(json.dumps(realm))
 
           with open(os.environ["GITHUB_ENV"], "a") as env_file:
-              env_file.write(f"SPRAVATO_E2E_USERNAME={user['username']}\n")
-              env_file.write(f"SPRAVATO_E2E_PASSWORD={password}\n")
+              env_file.write(f"E2E_PRESCRIBER_USERNAME={user['username']}\n")
+              env_file.write(f"E2E_PRESCRIBER_PASSWORD={password}\n")
           PYFIXTURE
 
       - name: Start containers
@@ -153,7 +142,7 @@ jobs:
           
       - uses: actions/setup-node@v3
         with:
-          node-version: 18
+          node-version: 24
 
       - name: Install dependencies
         run: npm ci
