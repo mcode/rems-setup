@@ -38,6 +38,8 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      PILOT_BRANCH: ${{ github.head_ref == 'spravato-config' && 'spravato-config' || '' }}
     steps:
       - name: Output Workflow Inputs 
         run: | 
@@ -64,7 +66,7 @@ jobs:
           repository: mcode/rems-intermediary
           path: rems-intermediary
           submodules: true
-          ref: ${{ github.event.inputs.rems-intermediary-branch }}
+          ref: ${{ github.event.inputs.rems-intermediary-branch || env.PILOT_BRANCH }}
   
 
       - name: Checkout test-ehr repo
@@ -72,14 +74,14 @@ jobs:
         with:
           repository: mcode/test-ehr
           path: test-ehr
-          ref: ${{ github.event.inputs.rems-test-ehr-branch }}
+          ref: ${{ github.event.inputs.rems-test-ehr-branch || env.PILOT_BRANCH }}
 
       - name: Checkout request-generator repo
         uses: actions/checkout@v4
         with:
           repository: mcode/request-generator
           path: request-generator
-          ref: ${{ github.event.inputs.request-generator-branch }}
+          ref: ${{ github.event.inputs.request-generator-branch || env.PILOT_BRANCH }}
 
       - name: Checkout rems-admin repo
         uses: actions/checkout@v4
@@ -87,14 +89,14 @@ jobs:
           repository: mcode/rems-admin
           path: rems-admin
           submodules: true
-          ref: ${{ github.event.inputs.rems-admin-branch }}
+          ref: ${{ github.event.inputs.rems-admin-branch || env.PILOT_BRANCH }}
 
       - name: Checkout pims repo
         uses: actions/checkout@v4
         with:
           repository: mcode/pims
           path: pims
-          ref: ${{ github.event.inputs.pims-branch }}
+          ref: ${{ github.event.inputs.pims-branch || env.PILOT_BRANCH }}
 
       - name: Checkout rems-smart-on-fhir repo
         uses: actions/checkout@v4
@@ -102,13 +104,23 @@ jobs:
           repository: mcode/rems-smart-on-fhir
           path: rems-smart-on-fhir
           submodules: true
-          ref: ${{ github.event.inputs.rems-smart-on-fhir-branch }} 
+          ref: ${{ github.event.inputs.rems-smart-on-fhir-branch || env.PILOT_BRANCH }}
+
+      - name: Checkout rems-directory repo
+        uses: actions/checkout@v4
+        with:
+          repository: mcode/rems-directory
+          path: rems-directory
+          ref: ${{ env.PILOT_BRANCH }}
 
       - name: Build containers
         run: docker compose -f docker-compose-local-build.yml build --no-cache --pull	
         working-directory: ./rems-setup
         env:
           VSAC_API_KEY: ${{secrets.VSAC_API_KEY}}
+          COMPOSE_BAKE: 'false'
+          KEYCLOAK_REGISTRY: docker.io
+          MAVEN_REPO: https://repo.maven.apache.org/maven2
 
       - name: Start containers
         run: docker compose -f docker-compose-local-build.yml up -d --wait --force-recreate
