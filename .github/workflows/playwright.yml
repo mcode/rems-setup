@@ -122,28 +122,35 @@ jobs:
           KEYCLOAK_REGISTRY: docker.io
           MAVEN_REPO: https://repo.maven.apache.org/maven2
 
+      - name: Prepare the Spravato prescriber login
+        if: env.PILOT_BRANCH == 'spravato-config'
+        working-directory: ./rems-setup
+        run: |
+          python3 - <<'PYFIXTURE'
+          import json
+          import os
+          import secrets
+          from pathlib import Path
+
+          realm_file = Path("../test-ehr/src/main/resources/ClientFhirServerRealm.json")
+          realm = json.loads(realm_file.read_text())
+          user = next(user for user in realm["users"] if user["username"] == "janedoe")
+          password = secrets.token_hex(24)
+          print(f"::add-mask::{password}")
+          user["credentials"] = [{"type": "password", "value": password}]
+          realm_file.write_text(json.dumps(realm))
+
+          with open(os.environ["GITHUB_ENV"], "a") as env_file:
+              env_file.write(f"SPRAVATO_E2E_USERNAME={user['username']}\n")
+              env_file.write(f"SPRAVATO_E2E_PASSWORD={password}\n")
+          PYFIXTURE
+
       - name: Start containers
         run: docker compose -f docker-compose-local-build.yml up -d --wait --force-recreate
         working-directory: ./rems-setup
         env:
           VSAC_API_KEY: ${{secrets.VSAC_API_KEY}}
           
-      - name: Prepare the Spravato prescriber login
-        if: env.PILOT_BRANCH == 'spravato-config'
-        working-directory: ./rems-setup
-        run: |
-          SPRAVATO_E2E_PASSWORD="$(openssl rand -hex 24)"
-          echo "::add-mask::$SPRAVATO_E2E_PASSWORD"
-          export SPRAVATO_E2E_PASSWORD
-          docker compose -f docker-compose-local-build.yml exec -T -e SPRAVATO_E2E_PASSWORD keycloak sh -ec '
-            /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"
-            /opt/keycloak/bin/kcadm.sh set-password --realm ClientFhirServer --username janedoe --new-password "$SPRAVATO_E2E_PASSWORD"
-          '
-          {
-            echo "SPRAVATO_E2E_USERNAME=janedoe"
-            echo "SPRAVATO_E2E_PASSWORD=$SPRAVATO_E2E_PASSWORD"
-          } >> "$GITHUB_ENV"
-
       - uses: actions/setup-node@v3
         with:
           node-version: 18
