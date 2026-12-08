@@ -1,3 +1,4 @@
+import type { Locator, Page } from "@playwright/test";
 /**
 
 # Test Plan: Demo Workflow
@@ -24,11 +25,20 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
 
   // 1a. Sign in 
   await page.getByRole('button', { name: /Launch/ }).click();
-  await testUtilKeycloakLogin({
-    page,
+  const credentials = {
     username: process.env.SPRAVATO_E2E_USERNAME,
     password: process.env.SPRAVATO_E2E_PASSWORD,
-  });
+  };
+  await testUtilKeycloakLogin({ page, ...credentials });
+
+  const finishLaunch = async (target: Page, ready: Locator) => {
+    const login = target.getByLabel("Username or email");
+    await login.or(ready).first().waitFor({ timeout: 30_000 });
+    if (await login.isVisible()) {
+      await testUtilKeycloakLogin({ page: target, ...credentials });
+    }
+    await expect(ready).toBeVisible({ timeout: 30_000 });
+  };
 
   // 1c1. Expect blank state.
   await expect(page).toHaveTitle(/EHR/);
@@ -42,6 +52,7 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
   await page.getByRole('button', { name: 'Reset REMS-Admin Database' }).click();
   await page.getByRole('button', { name: 'Clear EHR Dispense Statuses', exact: true }).click();
   await page.getByRole('button', { name: 'Reconnect EHR' }).click();
+  await finishLaunch(page, page.getByRole('button', { name: /^Select a patient$/i }));
 
 
   // 2. Click **Patient Select** button in upper left.
@@ -108,12 +119,8 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
   const smartPage = await smartOnFHIRPagePromise;
 
 
-  // 10. If you are asked for login credentials, use **alice** for username and **alice** for password
-  // NOTE: You cannot have a conditional in a test, so this is written to always require login.
-  // await testUtilKeycloakLogin({ page: smartPage });
-
-  // 11. A webpage should open in a new tab, and after a few seconds, a questionnaire should appear.
-  await smartPage.waitForLoadState("networkidle");
+  // Complete SMART sign-in if the popup has a separate Keycloak session.
+  await finishLaunch(smartPage, smartPage.getByRole("button", { name: "Submit REMS Bundle" }));
   await expect(smartPage).toHaveTitle("REMS SMART on FHIR app");
 
   /*
@@ -197,6 +204,7 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
   await page.goto("http://localhost:3000/");
   await page.waitForLoadState("networkidle");
   await page.getByRole('button', { name: 'Launch', exact: true }).click();
+  await finishLaunch(page, page.getByRole('button', { name: /^Select a patient$/i }));
   const searchField2 = page.getByLabel('Search');
   if (!(await searchField2.isVisible())) {
     await page.getByRole('button', { name: /^Select a patient$/i }).click();
@@ -227,7 +235,7 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
   const smartOnFHIRPagePromise2 = page.waitForEvent("popup");
   await page.getByRole("button", { name: "Launch SMART on FHIR App" }).click();
   const page3 = await smartOnFHIRPagePromise2;
-  await page3.waitForLoadState("networkidle");
+  await finishLaunch(page3, page3.getByLabel("Select Medication Request"));
 
   /* 18. From the medications dropdown select **Turalio 200 MG Oral Capsule**, which should populate the screen with cards
     similar to those seen in step 7. */
