@@ -141,10 +141,16 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
   const field = smartPage.getByRole('row', { name: 'Signature * Name (Printed) * Date * Show date picker', exact: true }).getByLabel('Signature *');
   await field.fill('John Doe');
 
-  // The test patient has no hepatic history. Leaving this unchecked requires a history selection.
+  // John Snow's fixture omits the required patient middle initial.
+  await smartPage.getByLabel(/^Middle Initial:/).fill('J');
   await smartPage.getByLabel('Check box in this section if there is no hepatic medical history').check();
+  await smartPage.getByText('Form Loaded:').click();
   await expect(peSubmitButton).toBeEnabled();
+  const enrollmentPosted = smartPage.waitForResponse(
+    response => response.request().method() === 'POST' && response.url().includes('QuestionnaireResponse/$submit')
+  );
   await peSubmitButton.click();
+  expect((await enrollmentPosted).status()).toBe(201);
 
   /*
     - 12a. Alternatively fill out only some of the questionnaire for an asynchronous workflow and hit **Save to EHR**.
