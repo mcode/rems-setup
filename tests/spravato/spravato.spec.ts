@@ -89,8 +89,18 @@ test("Spravato enrollments prefill and unlock patient monitoring", async ({
     await formButton(name).click();
     const form = await popup;
     captureErrors(form);
+    const login = form.getByLabel("Username or email");
+    const loaded = form.getByText(/Form Loaded:/);
+    await login.or(loaded).first().waitFor({ timeout: 30_000 });
+    if (await login.isVisible()) {
+      await testUtilKeycloakLogin({
+        page: form,
+        username: process.env.SPRAVATO_E2E_USERNAME,
+        password: process.env.SPRAVATO_E2E_PASSWORD,
+      });
+    }
     await expect(form).toHaveTitle("REMS SMART on FHIR app");
-    await expect(form.getByText(/Form Loaded:/)).toBeVisible();
+    await expect(loaded).toBeVisible({ timeout: 30_000 });
     const unfilledOnly = form.locator('input[id^="filterCheckbox"]');
     if (await unfilledOnly.isChecked()) await unfilledOnly.uncheck();
     await expectPrefill(form, prefill);
