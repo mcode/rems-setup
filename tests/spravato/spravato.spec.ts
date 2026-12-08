@@ -61,8 +61,11 @@ test("Spravato enrollments prefill and unlock patient monitoring", async ({
   const remsAdmin = process.env.REMS_ADMIN_URL || "http://localhost:8090";
   const reset = await request.post(remsAdmin + "/etasu/reset");
   expect(reset.ok()).toBeTruthy();
-  await page.getByRole("button", { name: "Select a Patient" }).click();
-  await page.getByLabel("Search").fill("John Snow");
+  const patientSearch = page.getByLabel("Search");
+  if (!(await patientSearch.isVisible())) {
+    await page.getByRole("button", { name: /^Select a patient$/i }).click();
+  }
+  await patientSearch.fill("John Snow");
   await page.getByRole("option", { name: "John Snow" }).click();
 
   const pickOrder = async (medication: string) => {

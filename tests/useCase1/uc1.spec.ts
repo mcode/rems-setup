@@ -32,7 +32,7 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
   await expect(page.getByRole("button", { name: "Send RX to PIMS" })).not.toBeVisible();
 
   // 1b. Clear any lingering state in the database.
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button').filter({ has: page.getByTestId('SettingsIcon') }).click();
   await page.getByRole('button', { name: 'Reset PIMS Database' }).click();
   await page.getByRole('button', { name: 'Clear In-Progress Forms' }).click();
   await page.getByRole('button', { name: 'Reset REMS-Admin Database' }).click();
@@ -41,8 +41,10 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
 
 
   // 2. Click **Patient Select** button in upper left.
-  await page.getByRole('button', { name: 'Select a Patient' }).click();
-  const searchField = await page.getByLabel('Search');
+  const searchField = page.getByLabel('Search');
+  if (!(await searchField.isVisible())) {
+    await page.getByRole('button', { name: /^Select a patient$/i }).click();
+  }
   await searchField.fill(patientName);
   await page.getByRole('option', { name: patientName }).click();
 
@@ -191,8 +193,10 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
   await page.goto("http://localhost:3000/");
   await page.waitForLoadState("networkidle");
   await page.getByRole('button', { name: 'Launch', exact: true }).click();
-  await page.getByRole('button', { name: 'Select a Patient' }).click();
-  const searchField2 = await page.getByLabel('Search');
+  const searchField2 = page.getByLabel('Search');
+  if (!(await searchField2.isVisible())) {
+    await page.getByRole('button', { name: /^Select a patient$/i }).click();
+  }
   await searchField2.fill(patientName);
   await page.getByRole('option', { name: patientName }).click();
 
