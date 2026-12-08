@@ -40,7 +40,7 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
   await page.getByRole('button', { name: 'Reset PIMS Database' }).click();
   await page.getByRole('button', { name: 'Clear EHR In-Progress Forms' }).click();
   await page.getByRole('button', { name: 'Reset REMS-Admin Database' }).click();
-  await page.getByRole('button', { name: 'Clear EHR MedicationDispenses' }).click();
+  await page.getByRole('button', { name: 'Clear EHR Dispense Statuses', exact: true }).click();
   await page.getByRole('button', { name: 'Reconnect EHR' }).click();
 
 
