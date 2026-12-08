@@ -37,7 +37,7 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       PILOT_BRANCH: ${{ github.head_ref == 'spravato-config' && 'spravato-config' || '' }}
     steps:
