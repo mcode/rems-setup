@@ -112,7 +112,7 @@ jobs:
           KEYCLOAK_REGISTRY: docker.io
           MAVEN_REPO: https://repo.maven.apache.org/maven2
 
-      - name: Prepare the E2E prescriber login
+      - name: Prepare the E2E prescriber and pharmacist logins
         working-directory: ./rems-setup
         run: |
           python3 - <<'PYFIXTURE'
@@ -123,15 +123,16 @@ jobs:
 
           realm_file = Path("../test-ehr/src/main/resources/ClientFhirServerRealm.json")
           realm = json.loads(realm_file.read_text())
-          user = next(user for user in realm["users"] if user["username"] == "janedoe")
-          password = secrets.token_hex(24)
-          print(f"::add-mask::{password}")
-          user["credentials"] = [{"type": "password", "value": password}]
-          realm_file.write_text(json.dumps(realm))
-
           with open(os.environ["GITHUB_ENV"], "a") as env_file:
-              env_file.write(f"E2E_PRESCRIBER_USERNAME={user['username']}\n")
-              env_file.write(f"E2E_PRESCRIBER_PASSWORD={password}\n")
+              for role, username in (("PRESCRIBER", "janedoe"), ("PHARMACIST", "jimpims")):
+                  user = next(user for user in realm["users"] if user["username"] == username)
+                  password = secrets.token_hex(24)
+                  print(f"::add-mask::{password}")
+                  user["credentials"] = [{"type": "password", "value": password}]
+                  env_file.write(f"E2E_{role}_USERNAME={username}\n")
+                  env_file.write(f"E2E_{role}_PASSWORD={password}\n")
+
+          realm_file.write_text(json.dumps(realm))
           PYFIXTURE
 
       - name: Start containers
@@ -149,7 +150,7 @@ jobs:
         working-directory: ./rems-setup
 
       - name: Install Playwright Browsers
-        run: npx playwright install --with-deps
+        run: npx playwright install --with-deps chromium
         working-directory: ./rems-setup
 
       - name: Run Playwright tests

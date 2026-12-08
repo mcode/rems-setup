@@ -172,19 +172,15 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
   // await smartPage.getByRole("button", { name: /view etasu/i }).click();
   // await expect(smartPage.getByText("Prescriber").first()).toBeVisible();
 
-  /* 14. Go to <http://localhost:5050> in a new tab, and play the role of a pharmacist. */
-  const pharmacyPage = await context.newPage(); // Create new page in Playwright's browser
+  // PIMS has a separate login, and it keeps the session in the current tab.
+  const pharmacyPage = await context.newPage();
   await pharmacyPage.goto("http://localhost:5050/");
-  await pharmacyPage.waitForLoadState("networkidle");
-
-  /* 14c1: Make sure pharmacy page loaded. */
-  await expect(pharmacyPage.getByRole("heading", { name: "Pharmacy" })).toBeVisible();
-
-  /* 14b. Log in again -- is this necessary?. */
-  //await testUtilKeycloakLogin({ page: pharmacyPage });
-
-  /* 15. Click **Doctor Orders** in the top hand navigation menu on the screen */
-  await pharmacyPage.getByRole("button", { name: /doctor orders/i }).click();
+  const pharmacistPassword = process.env.E2E_PHARMACIST_PASSWORD;
+  if (!pharmacistPassword) throw new Error("Set E2E_PHARMACIST_PASSWORD for the PIMS test account");
+  await pharmacyPage.getByLabel("Username", { exact: true }).fill(process.env.E2E_PHARMACIST_USERNAME || "jimpims");
+  await pharmacyPage.getByLabel("Password", { exact: true }).fill(pharmacistPassword);
+  await pharmacyPage.getByRole("button", { name: "Sign In", exact: true }).click();
+  await expect(pharmacyPage.getByRole("tab", { name: "New Orders" })).toBeVisible();
 
   /* 16. See the Doctor Order that was sent to the pharmacist from the prescriber and use the **Verify ETASU** button to get
     a status update of the REMS requirements submitted */
@@ -329,18 +325,8 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
     Orders** Tab and from there use the **Mark as Picked Up** button to move the prescription over to the **Picked Up
     Orders** Tab. */
 
-    const pharmacyPage2 = await context.newPage(); // Create new page in Playwright's browser
-    await pharmacyPage2.goto("http://localhost:5050/");
-    await pharmacyPage2.waitForLoadState("networkidle");
-  
-    /* 21a: Make sure pharmacy page loaded. */
-    await expect(pharmacyPage2.getByRole("heading", { name: "Pharmacy" })).toBeVisible();
-  
-    /* 21b. Log in again -- is this necessary?. */
-    //await testUtilKeycloakLogin({ page: pharmacyPage });
-  
-    /* 21c. Click **Doctor Orders** in the top hand navigation menu on the screen */
-    await pharmacyPage2.getByRole("button", { name: /doctor orders/i }).click();
+    const pharmacyPage2 = pharmacyPage;
+    await pharmacyPage2.bringToFront();
     const pharmacyMedCard2 = pharmacyPage2.locator(".MuiPaper-root", { hasText: medication }).first();
   
     /* 21d: Verify we are looking at New Orders */
