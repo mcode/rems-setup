@@ -128,6 +128,22 @@ jobs:
         env:
           VSAC_API_KEY: ${{secrets.VSAC_API_KEY}}
           
+      - name: Prepare the Spravato prescriber login
+        if: env.PILOT_BRANCH == 'spravato-config'
+        working-directory: ./rems-setup
+        run: |
+          SPRAVATO_E2E_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$SPRAVATO_E2E_PASSWORD"
+          export SPRAVATO_E2E_PASSWORD
+          docker compose -f docker-compose-local-build.yml exec -T -e SPRAVATO_E2E_PASSWORD keycloak sh -ec '
+            /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"
+            /opt/keycloak/bin/kcadm.sh set-password --realm ClientFhirServer --username janedoe --new-password "$SPRAVATO_E2E_PASSWORD"
+          '
+          {
+            echo "SPRAVATO_E2E_USERNAME=janedoe"
+            echo "SPRAVATO_E2E_PASSWORD=$SPRAVATO_E2E_PASSWORD"
+          } >> "$GITHUB_ENV"
+
       - uses: actions/setup-node@v3
         with:
           node-version: 18

@@ -24,7 +24,11 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
 
   // 1a. Sign in 
   await page.getByRole('button', { name: /Launch/ }).click();
-  await testUtilKeycloakLogin({ page: page });
+  await testUtilKeycloakLogin({
+    page,
+    username: process.env.SPRAVATO_E2E_USERNAME,
+    password: process.env.SPRAVATO_E2E_PASSWORD,
+  });
 
   // 1c1. Expect blank state.
   await expect(page).toHaveTitle(/EHR/);
@@ -32,7 +36,7 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
   await expect(page.getByRole("button", { name: "Send RX to PIMS" })).not.toBeVisible();
 
   // 1b. Clear any lingering state in the database.
-  await page.getByRole('button').filter({ has: page.getByTestId('SettingsIcon') }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Reset PIMS Database' }).click();
   await page.getByRole('button', { name: 'Clear In-Progress Forms' }).click();
   await page.getByRole('button', { name: 'Reset REMS-Admin Database' }).click();

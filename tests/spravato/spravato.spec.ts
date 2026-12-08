@@ -58,6 +58,7 @@ test("Spravato enrollments prefill and unlock patient monitoring", async ({
     username: process.env.SPRAVATO_E2E_USERNAME,
     password: process.env.SPRAVATO_E2E_PASSWORD,
   });
+  await expect(page).not.toHaveTitle(/Back Office/);
   const remsAdmin = process.env.REMS_ADMIN_URL || "http://localhost:8090";
   const reset = await request.post(remsAdmin + "/etasu/reset");
   expect(reset.ok()).toBeTruthy();
