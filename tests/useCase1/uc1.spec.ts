@@ -13,6 +13,7 @@ import { testUtilKeycloakLogin } from "../util/keycloakLogin";
 
 /* Ideally these would be sourced from the testing environment, but constants are fine too. */
 const patientName = "John Snow";
+const patientMiddleInitial = "J";
 const medication = "Turalio";
 
 // test.slow();
@@ -148,7 +149,7 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
   await patientSignature.fill('John Doe');
 
   // John Snow's fixture omits the required patient middle initial.
-  await smartPage.getByLabel(/^Middle Initial:/).fill('J');
+  await smartPage.getByLabel(/^Middle Initial:/).fill(patientMiddleInitial);
   await smartPage.getByLabel('Check box in this section if there is no hepatic medical history').check();
   await submitForm(smartPage, "Turalio Patient Enrollment");
   await smartPage.close();
@@ -363,6 +364,7 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
     // Re-sign to get the monitoring form after dispensing approval.
     await signOrder();
     const statusForm = await openOrderForm("Patient Status Update Form");
+    await statusForm.getByLabel(/^Middle Initial:/).fill(patientMiddleInitial);
     await statusForm.getByLabel('Signature *').fill('Jane Doe');
     await submitForm(statusForm, "Turalio Patient Status Update");
     await statusForm.close();
@@ -370,6 +372,6 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
     // hit rems admin status button here to see etasu status
     await page3.getByRole("button", { name: /ETASU:/i }).click();
     await page3.waitForLoadState("networkidle");
-    await expect(page3.getByRole('list')).toContainText('Patient Status Update');
+    await expect(remsPopup.getByRole('list')).toContainText('Patient Status Update');
 
 });
