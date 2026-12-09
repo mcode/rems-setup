@@ -50,13 +50,28 @@ jobs:
           path: rems-setup
           ref: ${{ github.event.inputs.rems-setup-branch }}
 
+      - name: Find matching companion PR branches
+        id: companion-branches
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          PR_BRANCH: ${{ github.head_ref }}
+        run: |
+          for repo in rems-intermediary test-ehr request-generator rems-admin pims rems-smart-on-fhir rems-directory; do
+            if git ls-remote --exit-code --heads "https://github.com/mcode/$repo.git" "refs/heads/$PR_BRANCH" > /dev/null; then
+              printf '%s=%s\n' "$repo" "$PR_BRANCH" >> "$GITHUB_OUTPUT"
+            else
+              status=$?
+              [ "$status" -eq 2 ] || exit "$status"
+            fi
+          done
+
       - name: Checkout rems-intermediary repo
         uses: actions/checkout@v4
         with:
           repository: mcode/rems-intermediary
           path: rems-intermediary
           submodules: true
-          ref: ${{ github.event.inputs.rems-intermediary-branch || github.base_ref || github.ref_name }}
+          ref: ${{ github.event.inputs.rems-intermediary-branch || steps.companion-branches.outputs.rems-intermediary || github.base_ref || github.ref_name }}
   
 
       - name: Checkout test-ehr repo
@@ -64,14 +79,14 @@ jobs:
         with:
           repository: mcode/test-ehr
           path: test-ehr
-          ref: ${{ github.event.inputs.rems-test-ehr-branch || github.base_ref || github.ref_name }}
+          ref: ${{ github.event.inputs.rems-test-ehr-branch || steps.companion-branches.outputs.test-ehr || github.base_ref || github.ref_name }}
 
       - name: Checkout request-generator repo
         uses: actions/checkout@v4
         with:
           repository: mcode/request-generator
           path: request-generator
-          ref: ${{ github.event.inputs.request-generator-branch || github.base_ref || github.ref_name }}
+          ref: ${{ github.event.inputs.request-generator-branch || steps.companion-branches.outputs.request-generator || github.base_ref || github.ref_name }}
 
       - name: Checkout rems-admin repo
         uses: actions/checkout@v4
@@ -79,14 +94,14 @@ jobs:
           repository: mcode/rems-admin
           path: rems-admin
           submodules: true
-          ref: ${{ github.event.inputs.rems-admin-branch || github.base_ref || github.ref_name }}
+          ref: ${{ github.event.inputs.rems-admin-branch || steps.companion-branches.outputs.rems-admin || github.base_ref || github.ref_name }}
 
       - name: Checkout pims repo
         uses: actions/checkout@v4
         with:
           repository: mcode/pims
           path: pims
-          ref: ${{ github.event.inputs.pims-branch || github.base_ref || github.ref_name }}
+          ref: ${{ github.event.inputs.pims-branch || steps.companion-branches.outputs.pims || github.base_ref || github.ref_name }}
 
       - name: Checkout rems-smart-on-fhir repo
         uses: actions/checkout@v4
@@ -94,14 +109,14 @@ jobs:
           repository: mcode/rems-smart-on-fhir
           path: rems-smart-on-fhir
           submodules: true
-          ref: ${{ github.event.inputs.rems-smart-on-fhir-branch || github.base_ref || github.ref_name }}
+          ref: ${{ github.event.inputs.rems-smart-on-fhir-branch || steps.companion-branches.outputs.rems-smart-on-fhir || github.base_ref || github.ref_name }}
 
       - name: Checkout rems-directory repo
         uses: actions/checkout@v4
         with:
           repository: mcode/rems-directory
           path: rems-directory
-          ref: ${{ github.event.inputs.rems-directory-branch || github.base_ref || github.ref_name }}
+          ref: ${{ github.event.inputs.rems-directory-branch || steps.companion-branches.outputs.rems-directory || github.base_ref || github.ref_name }}
 
       - name: Build containers
         run: docker compose -f docker-compose-local-build.yml build --no-cache --pull	
