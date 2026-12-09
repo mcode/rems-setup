@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { testUtilKeycloakLogin } from "../util/keycloakLogin";
 
 const display = "SPRAVATO 28 MG NA SPRY";
+const ndc = "50458-028-00";
 const enrollmentForms = [
   "Patient Enrollment Form",
   "Healthcare Setting Enrollment Form",
@@ -10,6 +11,7 @@ const enrollmentForms = [
 const monitoringForm = "Patient Monitoring Form";
 const requestGenerator =
   process.env.REQUEST_GENERATOR_URL || "http://localhost:3000";
+const pims = process.env.PIMS_URL || "http://localhost:5050";
 
 async function expectPrefill(page: Page, values: string[]) {
   await expect
@@ -37,7 +39,8 @@ async function selectChoice(page: Page, label: string | RegExp, value: string) {
   await option.or(visibleText).last().click();
 }
 
-test("Spravato enrollments prefill and unlock patient monitoring", async ({
+test("Spravato enrollment unlocks monitoring and allows pharmacy pickup", async ({
+  context,
   page,
   request,
 }, testInfo) => {
@@ -132,6 +135,65 @@ test("Spravato enrollments prefill and unlock patient monitoring", async ({
   for (const name of enrollmentForms)
     await expect(formButton(name)).toBeVisible();
   await expect(formButton(monitoringForm)).toHaveCount(0);
+
+  const sentRx = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.url().endsWith("/ncpdp/script") &&
+      response.request().postData()?.includes("<NewRx>")
+  );
+  await page.getByRole("button", { name: "Send Rx to Pharmacy" }).click();
+  const newRx = await sentRx;
+  expect(newRx.ok()).toBeTruthy();
+  expect(newRx.request().postData()).toContain(`<Code>${ndc}</Code>`);
+  expect(await newRx.text()).toMatch(/<Status>\s*<Code>000<\/Code>/);
+
+  const pharmacyPage = await context.newPage();
+  const pharmacistPassword = process.env.E2E_PHARMACIST_PASSWORD;
+  if (!pharmacistPassword) {
+    throw new Error("Set E2E_PHARMACIST_PASSWORD for the PIMS test account");
+  }
+  const configLoaded = pharmacyPage.waitForResponse(
+    (response) =>
+      response.request().method() === "GET" &&
+      new URL(response.url()).pathname.endsWith("/doctorOrders/api/config")
+  );
+  await pharmacyPage.goto(pims);
+  await pharmacyPage.getByLabel("Username", { exact: true })
+    .fill(process.env.E2E_PHARMACIST_USERNAME || "jimpims");
+  await pharmacyPage.getByLabel("Password", { exact: true }).fill(pharmacistPassword);
+  await pharmacyPage.getByRole("button", { name: "Sign In", exact: true }).click();
+  await expect(pharmacyPage.getByRole("tab", { name: "New Orders" })).toBeVisible();
+  const pimsConfig = await configLoaded;
+  expect(pimsConfig.ok()).toBeTruthy();
+  expect(await pimsConfig.json()).toMatchObject({ useIntermediary: true });
+
+  const order = pharmacyPage.locator(".MuiCard-root", { hasText: display })
+    .filter({ hasText: "John Snow" })
+    .last();
+  const verifyPimsOrder = async () => {
+    const updated = pharmacyPage.waitForResponse(
+      (response) =>
+        response.request().method() === "PATCH" &&
+        /\/doctorOrders\/api\/updateRx\/[^/]+$/.test(new URL(response.url()).pathname)
+    );
+    await order.getByRole("button", { name: "Verify Order" }).click();
+    const result = await updated;
+    expect(result.ok()).toBeTruthy();
+    return result.json();
+  };
+
+  await expect(order.getByRole("cell", { name: "Pending", exact: true })).toBeVisible();
+  const denied = await verifyPimsOrder();
+  expect(denied).toMatchObject({
+    _id: expect.any(String),
+    patientName: "John Snow",
+    drugNdcCode: ndc,
+    dispenseStatus: "Pending",
+    denialReasonCode: "EM",
+  });
+  expect(denied.authorizationNumber).toBeFalsy();
+  await expect(pharmacyPage.getByRole("alert")).toContainText(/patient.*enroll/i);
 
   const patient = await open(enrollmentForms[0], [
     "John",
@@ -281,6 +343,29 @@ test("Spravato enrollments prefill and unlock patient monitoring", async ({
   );
   await expect(eventDetails).toBeVisible();
   await monitoring.close();
+
+  const approved = await verifyPimsOrder();
+  expect(approved).toMatchObject({
+    _id: denied._id,
+    dispenseStatus: "Approved",
+    denialReasonCode: null,
+    authorizationNumber: expect.stringMatching(/\S/),
+    authorizationExpiration: expect.stringMatching(/\S/),
+  });
+  await pharmacyPage.getByRole("tab", { name: "Verified Orders" }).click();
+  await expect(order.getByRole("cell", { name: "Approved", exact: true })).toBeVisible();
+
+  const pickedUp = pharmacyPage.waitForResponse(
+    (response) =>
+      response.request().method() === "PATCH" &&
+      new URL(response.url()).pathname.endsWith(`/updateRx/${denied._id}/pickedUp`)
+  );
+  await order.getByRole("button", { name: "Mark as Picked Up" }).click();
+  const pickup = await pickedUp;
+  expect(pickup.ok()).toBeTruthy();
+  expect(await pickup.json()).toMatchObject({ _id: denied._id, dispenseStatus: "Picked Up" });
+  await pharmacyPage.getByRole("tab", { name: "Picked Up Orders" }).click();
+  await expect(order.getByRole("cell", { name: "Picked Up", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: /Select a patient John Snow/i }).click();
   await page.getByLabel("Search").fill("John Snow");
