@@ -1,3 +1,4 @@
+import type { Locator, Page } from "@playwright/test";
 /**
 
 # Test Plan: Demo Workflow
@@ -8,23 +9,66 @@ User: The test is acting as the Prescriber role.
  */
 
 import { expect, test } from "@playwright/test";
-import { testUtilFillOutForm } from "../util/fillOutForm";
 import { testUtilKeycloakLogin } from "../util/keycloakLogin";
 
 /* Ideally these would be sourced from the testing environment, but constants are fine too. */
 const patientName = "John Snow";
+const patientMiddleInitial = "J";
 const medication = "Turalio";
 
 // test.slow();
 
 test("UC1: content appears in SMART on FHIR, fill out patient enroll form", async ({ context, page }) => {
+  test.setTimeout(180_000);
   // 1. Go to the EHR UI at <http://localhost:3000>
   await page.goto("localhost:3000");
   await page.waitForLoadState("networkidle");
 
   // 1a. Sign in 
   await page.getByRole('button', { name: /Launch/ }).click();
-  await testUtilKeycloakLogin({ page: page });
+  const credentials = {
+    username: process.env.E2E_PRESCRIBER_USERNAME,
+    password: process.env.E2E_PRESCRIBER_PASSWORD,
+  };
+  await testUtilKeycloakLogin({ page, ...credentials });
+
+  const finishLaunch = async (target: Page, ready: Locator) => {
+    const login = target.getByLabel("Username or email");
+    await login.or(ready).first().waitFor({ timeout: 30_000 });
+    if (await login.isVisible()) {
+      await testUtilKeycloakLogin({ page: target, ...credentials });
+    }
+    await expect(ready).toBeVisible({ timeout: 30_000 });
+  };
+
+  const signOrder = async () => {
+    const response = page.waitForResponse(
+      res => res.request().method() === "POST" && res.url().includes("/rems-order-sign")
+    );
+    await page.getByRole("button", { name: "Sign Order", exact: true }).click();
+    expect((await response).ok()).toBeTruthy();
+  };
+
+  const openOrderForm = async (name: string) => {
+    const popup = page.waitForEvent("popup");
+    await page.getByRole("button", { name, exact: true }).click();
+    const form = await popup;
+    await finishLaunch(form, form.getByRole("button", { name: "Submit REMS Bundle" }));
+    return form;
+  };
+
+  const submitForm = async (form: Page, name: string) => {
+    const submit = form.getByRole("button", { name: "Submit REMS Bundle" });
+    await form.getByText("Form Loaded:").click();
+    await expect(submit).toBeEnabled();
+    const posted = form.waitForResponse(
+      response => response.request().method() === "POST" && response.url().includes("QuestionnaireResponse/$submit")
+    );
+    await submit.click();
+    const response = await posted;
+    expect(response.status(), await response.text()).toBe(201);
+    console.log(`SMART submitted ${name} (HTTP ${response.status()})`);
+  };
 
   // 1c1. Expect blank state.
   await expect(page).toHaveTitle(/EHR/);
@@ -32,17 +76,20 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
   await expect(page.getByRole("button", { name: "Send RX to PIMS" })).not.toBeVisible();
 
   // 1b. Clear any lingering state in the database.
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Reset PIMS Database' }).click();
-  await page.getByRole('button', { name: 'Clear In-Progress Forms' }).click();
+  await page.getByRole('button', { name: 'Clear EHR In-Progress Forms' }).click();
   await page.getByRole('button', { name: 'Reset REMS-Admin Database' }).click();
-  await page.getByRole('button', { name: 'Clear EHR MedicationDispenses' }).click();
+  await page.getByRole('button', { name: 'Clear EHR Dispense Statuses', exact: true }).click();
   await page.getByRole('button', { name: 'Reconnect EHR' }).click();
+  await finishLaunch(page, page.getByRole('button', { name: /^Select a patient$/i }));
 
 
   // 2. Click **Patient Select** button in upper left.
-  await page.getByRole('button', { name: 'Select a Patient' }).click();
-  const searchField = await page.getByLabel('Search');
+  const searchField = page.getByLabel('Search');
+  if (!(await searchField.isVisible())) {
+    await page.getByRole('button', { name: /^Select a patient$/i }).click();
+  }
   await searchField.fill(patientName);
   await page.getByRole('option', { name: patientName }).click();
 
@@ -72,7 +119,7 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
 
   // 7. Click **Submit to REMS-Admin** at the bottom of the page, which demonstrates the case where an EHR has CDS Hooks
   //    implemented natively.
-  await page.getByRole("button", { name: "Sign Order" }).click();
+  await signOrder();
 
   // 8. After several seconds you should receive a response in the form of two **CDS cards**:
   // ??? what is the right timeout here?
@@ -92,44 +139,20 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
   await expect(patientRequirementsCard).toBeInViewport();
   await expect(prescriberRequirementsCard).toBeVisible();
 
-  // BEFORE the click, set up promise to listen for new tab being opened. see <https://playwright.dev/docs/pages#handling-new-pages>
-  const smartOnFHIRPagePromise = page.waitForEvent("popup");
-
-  // 9. Select **Patient Enrollment Form** on the returned CDS card with summary **Drug Has REMS: Documentation Required**.
-  await page.getByRole("button", { name: /Patient Enrollment Form/i }).click();
-
-  // Actually wait for the new page, and use it for the next part of the test.
-  const smartPage = await smartOnFHIRPagePromise;
-
-
-  // 10. If you are asked for login credentials, use **alice** for username and **alice** for password
-  // NOTE: You cannot have a conditional in a test, so this is written to always require login.
-  // await testUtilKeycloakLogin({ page: smartPage });
-
-  // 11. A webpage should open in a new tab, and after a few seconds, a questionnaire should appear.
-  await smartPage.waitForLoadState("networkidle");
+  const smartPage = await openOrderForm("Patient Enrollment Form");
   await expect(smartPage).toHaveTitle("REMS SMART on FHIR app");
 
-  /*
-    // This is somehow passing right now?
-    // 12c1: Error if form not completely filled out.
-    await submitButton.click();
-    await expect(smartPage.getByText(/Error: Partially completed form/)).toBeVisible();
-    // 12c1.2: dismiss error dialog to continue
-    await smartPage.getByRole("button", { name: "OK" }).click();
-  */
+  const providerSignature = smartPage.getByRole('row', { name: 'Signature * Name (Printed) * Date * Show date picker NPI *' }).getByLabel('Signature *');
+  await providerSignature.fill('Jane Doe');
 
-  //////////// 12. Fill out the questionnaire and hit **Submit REMS Bundle**. ////////////////
-  expect(smartPage.getByText("Patient Enrollment")).toBeVisible();
-  const peSubmitButton = smartPage.getByRole("button", { name: "Submit REMS Bundle" });
-  const firstField = smartPage.getByRole('row', { name: 'Signature * Name (Printed) * Date * Show date picker NPI *' }).getByLabel('Signature *');
-  await firstField.fill('Jane Doe');
+  const patientSignature = smartPage.getByRole('row', { name: 'Signature * Name (Printed) * Date * Show date picker', exact: true }).getByLabel('Signature *');
+  await patientSignature.fill('John Doe');
 
-  const field = smartPage.getByRole('row', { name: 'Signature * Name (Printed) * Date * Show date picker', exact: true }).getByLabel('Signature *');
-  await field.fill('John Doe');
-
-  await smartPage.getByText('Form Loaded:').click();
-  await testUtilFillOutForm({ page: smartPage, submitButton: peSubmitButton });
+  // John Snow's fixture omits the required patient middle initial.
+  await smartPage.getByLabel(/^Middle Initial:/).fill(patientMiddleInitial);
+  await smartPage.getByLabel('Check box in this section if there is no hepatic medical history').check();
+  await submitForm(smartPage, "Turalio Patient Enrollment");
+  await smartPage.close();
 
   /*
     - 12a. Alternatively fill out only some of the questionnaire for an asynchronous workflow and hit **Save to EHR**.
@@ -151,19 +174,15 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
   // await smartPage.getByRole("button", { name: /view etasu/i }).click();
   // await expect(smartPage.getByText("Prescriber").first()).toBeVisible();
 
-  /* 14. Go to <http://localhost:5050> in a new tab, and play the role of a pharmacist. */
-  const pharmacyPage = await context.newPage(); // Create new page in Playwright's browser
+  // PIMS has a separate login, and it keeps the session in the current tab.
+  const pharmacyPage = await context.newPage();
   await pharmacyPage.goto("http://localhost:5050/");
-  await pharmacyPage.waitForLoadState("networkidle");
-
-  /* 14c1: Make sure pharmacy page loaded. */
-  await expect(pharmacyPage.getByRole("heading", { name: "Pharmacy" })).toBeVisible();
-
-  /* 14b. Log in again -- is this necessary?. */
-  //await testUtilKeycloakLogin({ page: pharmacyPage });
-
-  /* 15. Click **Doctor Orders** in the top hand navigation menu on the screen */
-  await pharmacyPage.getByRole("button", { name: /doctor orders/i }).click();
+  const pharmacistPassword = process.env.E2E_PHARMACIST_PASSWORD;
+  if (!pharmacistPassword) throw new Error("Set E2E_PHARMACIST_PASSWORD for the PIMS test account");
+  await pharmacyPage.getByLabel("Username", { exact: true }).fill(process.env.E2E_PHARMACIST_USERNAME || "jimpims");
+  await pharmacyPage.getByLabel("Password", { exact: true }).fill(pharmacistPassword);
+  await pharmacyPage.getByRole("button", { name: "Sign In", exact: true }).click();
+  await expect(pharmacyPage.getByRole("tab", { name: "New Orders" })).toBeVisible();
 
   /* 16. See the Doctor Order that was sent to the pharmacist from the prescriber and use the **Verify ETASU** button to get
     a status update of the REMS requirements submitted */
@@ -191,8 +210,11 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
   await page.goto("http://localhost:3000/");
   await page.waitForLoadState("networkidle");
   await page.getByRole('button', { name: 'Launch', exact: true }).click();
-  await page.getByRole('button', { name: 'Select a Patient' }).click();
-  const searchField2 = await page.getByLabel('Search');
+  await finishLaunch(page, page.getByRole('button', { name: /^Select a patient$/i }));
+  const searchField2 = page.getByLabel('Search');
+  if (!(await searchField2.isVisible())) {
+    await page.getByRole('button', { name: /^Select a patient$/i }).click();
+  }
   await searchField2.fill(patientName);
   await page.getByRole('option', { name: patientName }).click();
 
@@ -219,7 +241,7 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
   const smartOnFHIRPagePromise2 = page.waitForEvent("popup");
   await page.getByRole("button", { name: "Launch SMART on FHIR App" }).click();
   const page3 = await smartOnFHIRPagePromise2;
-  await page3.waitForLoadState("networkidle");
+  await finishLaunch(page3, page3.getByLabel("Select Medication Request"));
 
   /* 18. From the medications dropdown select **Turalio 200 MG Oral Capsule**, which should populate the screen with cards
     similar to those seen in step 7. */
@@ -270,53 +292,25 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
 
   await expect(pharmacyPopup).not.toBeVisible();
 
-  /* 20. Use the links for the **Prescriber Enrollment Form** and **Prescriber Knowledge Assessment** Questionnaires and
-    repeat steps 9-12 to submit those ETASU requirements and see how the ETASU status changes in both the Pharmacist UI
-    and Prescriber UI. */
+  // Turalio returns its enrollment links on order-sign. Standalone SMART uses order-select.
+  await signOrder();
+  const assessment = await openOrderForm("Prescriber Knowledge Assessment Form");
+  await submitForm(assessment, "Turalio Prescriber Knowledge Assessment");
+  await assessment.close();
 
-  /** 20a: Fill out prescriber knowledge assessment. */
-  
-  await page3.getByRole('button', { name: 'Prescriber Knowledge Assessment Form' }).click();
-  const pkaPage = page3;
-  await page3.waitForLoadState("networkidle");
-
-  const pkaSubmitButton = pkaPage.getByRole("button", { name: "Submit REMS Bundle" });
-  await testUtilFillOutForm({ page: pkaPage, submitButton: pkaSubmitButton });
-
-  /** 20b: Return to home to click button */
-  await pkaPage.getByRole('tab', { name: 'Home' }).click();
-
-  /** 20c: Fill out presscriber enrollment form */
-  await page3.getByRole('button', { name: 'Prescriber Enrollment Form' }).click();
-  const pefPage = page3;
-  await pefPage.waitForLoadState("networkidle");
-  // TODO: maybe conditionallyi check load state
-  // await testUtilKeycloakLogin({ page: pefPage });
-
-  const pefSubmitButton = pefPage.getByRole("button", { name: "Submit REMS Bundle" });
-  const firstField3 = pefPage.getByLabel('Signature *');
-  await firstField3.fill('Jane Doe');
-
-  await pefPage.getByText('Form Loaded:').click();
-  await testUtilFillOutForm({ page: pefPage, submitButton: pefSubmitButton });
+  await signOrder();
+  const prescriberEnrollment = await openOrderForm("Prescriber Enrollment Form");
+  await prescriberEnrollment.getByLabel('Signature *').fill('Jane Doe');
+  await submitForm(prescriberEnrollment, "Turalio Prescriber Enrollment");
+  await prescriberEnrollment.close();
 
   /* 21. Once all the REMS ETASU are met, go back to <http://localhost:5050> and play the role of the Pharmacist, using the
     **Verify Order** button to move the prescription over to the **Verified Orders** Tab. Click on the **Verified
     Orders** Tab and from there use the **Mark as Picked Up** button to move the prescription over to the **Picked Up
     Orders** Tab. */
 
-    const pharmacyPage2 = await context.newPage(); // Create new page in Playwright's browser
-    await pharmacyPage2.goto("http://localhost:5050/");
-    await pharmacyPage2.waitForLoadState("networkidle");
-  
-    /* 21a: Make sure pharmacy page loaded. */
-    await expect(pharmacyPage2.getByRole("heading", { name: "Pharmacy" })).toBeVisible();
-  
-    /* 21b. Log in again -- is this necessary?. */
-    //await testUtilKeycloakLogin({ page: pharmacyPage });
-  
-    /* 21c. Click **Doctor Orders** in the top hand navigation menu on the screen */
-    await pharmacyPage2.getByRole("button", { name: /doctor orders/i }).click();
+    const pharmacyPage2 = pharmacyPage;
+    await pharmacyPage2.bringToFront();
     const pharmacyMedCard2 = pharmacyPage2.locator(".MuiPaper-root", { hasText: medication }).first();
   
     /* 21d: Verify we are looking at New Orders */
@@ -355,9 +349,7 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
   
   /* 22. Go back to the SMART on FHIR App launched in step 17 and play the role of the prescriber using the **Check
     Pharmacy** button to see the status change of the prescription. */
-    // Return to home page and check Medication Status
-    await page3.getByRole('tab', { name: 'Home' }).click();
-
+    // Check Medication Status in the standalone SMART app.
     await page3.getByRole("button", { name: /MEDICATION:/i }).click();
     await page3.waitForLoadState("networkidle");
 
@@ -369,29 +361,17 @@ test("UC1: content appears in SMART on FHIR, fill out patient enroll form", asyn
     /** Dismiss the modal */
     await popup.press("Escape");
 
-  /* 23. Lastly, repeat step 20 to open the **Patient Status Update Form** in the returned cards to submit follow
-    up/monitoring requests on an as need basis. These forms can be submitted as many times as need be in the prototype
-    and will show up as separate ETASU elements each time.*/
-
-    await page3.getByRole('button', { name: 'Patient Status Update Form' }).click();
-    const psfPage = page3;
-    await psfPage.waitForLoadState("networkidle");
-    // TODO: maybe conditionallyi check load state
-    // await testUtilKeycloakLogin({ page: pefPage });
-  
-    const psfSubmitButton = psfPage.getByRole("button", { name: "Submit REMS Bundle" });
-    const firstField4 = psfPage.getByLabel('Signature *');
-    await firstField4.fill('Jane Doe');
-  
-    await psfPage.getByText('Form Loaded:').click();
-    await testUtilFillOutForm({ page: pefPage, submitButton: pefSubmitButton });
-
-    await page3.getByRole('tab', { name: /HOME/i }).click();
-
+    // Re-sign to get the monitoring form after dispensing approval.
+    await signOrder();
+    const statusForm = await openOrderForm("Patient Status Update Form");
+    await statusForm.getByLabel(/^Middle Initial:/).fill(patientMiddleInitial);
+    await statusForm.getByLabel('Signature *').fill('Jane Doe');
+    await submitForm(statusForm, "Turalio Patient Status Update");
+    await statusForm.close();
 
     // hit rems admin status button here to see etasu status
     await page3.getByRole("button", { name: /ETASU:/i }).click();
     await page3.waitForLoadState("networkidle");
-    await expect(page3.getByRole('list')).toContainText('Patient Status Update');
+    await expect(remsPopup.getByRole('list')).toContainText('Patient Status Update');
 
 });
