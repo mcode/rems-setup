@@ -330,7 +330,7 @@ rems_dev_test-ehr               | BUILD SUCCESSFUL
 > DOCKER_DEFAULT_PLATFORM=linux/arm64
 > ```
 >
-> **NOTE 2**: On M1 Macs, docker-sync (as of 16 Aug 2023) pulls the wrong unison image. You will need to edit the docker-sync gem file directly (grep for "AMD64" and replace it with "ARM64"). Hopefully this gets resolved soon.
+> When upgrading, let edits finish syncing, stop the stack, and run `docker-sync stop`. Use `docker-sync list` to identify and remove the stopped helper containers with `docker rm <name>`, keeping their named volumes. Then start the stack as usual.
 
 ### Debugging docker-sync application
 

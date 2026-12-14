@@ -1,0 +1,30 @@
+FROM ghcr.io/eugenmayer/unison:2.52.1-4.12.0@sha256:0fbf71ab27bd48ec75dba1de6d1c23b413179d85f4d4f8f68516f85d5fb83308 AS docker-sync
+
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+
+RUN --mount=type=secret,id=build_ca,target=/etc/ssl/certs/ca-certificates.crt \
+    apk upgrade --no-cache \
+    && apk add --no-cache \
+        bash inotify-tools monit 'py3-setuptools>=83.0.0' rsync ruby shadow supervisor tzdata \
+    && mkdir -p /docker-entrypoint.d /unison
+
+# Keep docker-sync's Unison version and startup behavior on the updated base.
+COPY --from=docker-sync /usr/local/bin/unison /usr/local/bin/unison-fsmonitor /usr/local/bin/precopy_appsync /usr/local/bin/
+COPY --from=docker-sync /entrypoint.sh /
+COPY --from=docker-sync /etc/monitrc /etc/supervisord.conf /etc/
+COPY --from=docker-sync /etc/supervisor.conf.d/ /etc/supervisor.conf.d/
+
+ENV UNISON_ARGS="" \
+    UNISON_WATCH_ARGS="" \
+    APP_VOLUME=/app_sync \
+    UNISON_SRC=/app_sync \
+    UNISON_DEST=/host_sync \
+    TZ=Europe/Berlin \
+    LANG=C.UTF-8 \
+    UNISON_DIR=/data \
+    HOME=/root
+
+VOLUME /unison
+EXPOSE 5000
+ENTRYPOINT ["/entrypoint.sh"]
+CMD ["supervisord"]
