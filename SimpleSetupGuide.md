@@ -45,6 +45,8 @@ The following REMS components will be deployed in Docker locally:
 
 ## Quick Setup
 
+For the current published development images, see the [published-image setup guide](DockerComposeLatestPullSetupGuide.md). Its commands work on Apple Silicon and Intel Macs.
+
 ### 1. System Requirements
 
 See [this section](DeveloperSetupGuide.md/#minimum-system-requirements) from the developer setup guide for more information. Most computers will meet the minimum requirements.
@@ -64,14 +66,6 @@ See [this section](DeveloperSetupGuide.md/#minimum-system-requirements) from the
    ```bash
    cd rems-setup # Need to execute commands in directory with corresponding docker-compose.yml file located in the REMS repository
    docker compose up
-   ```
-
-   Note, if you are using an M1/M2 mac, you'll need to prepend `docker compose` commands with
-   `COMPOSE_DOCKER_CLI_BUILD=1 DOCKER_BUILDKIT=1 DOCKER_DEFAULT_PLATFORM=linux/arm64`.
-
-   ```bash
-   cd rems-setup # Need to execute commands in directory with corresponding docker-compose.yml file located in the REMS repository
-   COMPOSE_DOCKER_CLI_BUILD=1 DOCKER_BUILDKIT=1 DOCKER_DEFAULT_PLATFORM=linux/arm64 docker compose up
    ```
 
 ### 3. Verify everything is working
@@ -101,12 +95,6 @@ Note: How you set environment and path variables may vary depending on your oper
 
 ```bash
 docker compose down
-```
-
-or if on M1/M2 Mac use
-
-```bash
-docker compose -f docker-compose-m1.yml down
 ```
 
 ### Cleanup Docker resources

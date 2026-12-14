@@ -85,7 +85,7 @@ services:
     container_name: rems_dev_rems-directory
     ports:
       - "3323:3323"
-      - "3324:4424"
+      - "3324:3324"
     environment:
       SERVER_HOST: 0.0.0.0
       SERVER_PORT: 3323
@@ -108,7 +108,7 @@ services:
       - "9091:9091"
     environment:
       MOCK_PHARMACY_ENROLLMENT: 'false'
-      VSAC_API_KEY: ${VSAC_API_KEY}
+      VSAC_API_KEY: ${VSAC_API_KEY:-changeMe}
       MONGO_URL: mongodb://rems-user:pass@pims_remsadmin_mongo:27017
       SERVER_NAME: 'CodeX REMS Administrator Prototype #1'
       DOCKERED_EHR_CONTAINER_NAME: 'test-ehr'
@@ -129,7 +129,7 @@ services:
       - "9096:9096"
     environment:
       MOCK_PHARMACY_ENROLLMENT: 'false'
-      VSAC_API_KEY: ${VSAC_API_KEY}
+      VSAC_API_KEY: ${VSAC_API_KEY:-changeMe}
       MONGO_DB_NAME: remsadmin2
       MONGO_URL: mongodb://rems-user2:pass@pims_remsadmin_mongo:27017
       SERVER_NAME: 'CodeX REMS Administrator Prototype #2'

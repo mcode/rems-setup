@@ -22,6 +22,22 @@ Complete end-to-end set up guides for the REMS Proof of Concept prototype are li
 
 [HTTPS / SSL Setup Guide](SSLSetupGuide.md) - Follow this guide to launch each application in the prototype workflow with SSL enabled.
 
+### Run the published images with Docker Compose
+
+The [published-image setup guide](DockerComposeLatestPullSetupGuide.md) uses GHCR experimental images and the same host ports as `docker-compose-dev.yml`.
+
+### Configure a VSAC API key
+
+For workflows that use live VSAC value sets, sign in to a free [UMLS Terminology Services (UTS) account](https://uts.nlm.nih.gov/uts/). Copy the API key from **My Profile**. If the field is blank, select **Edit Profile**, choose **Generate New API Key**, and save. [NLM VSAC authentication instructions](https://www.nlm.nih.gov/vsac/support/usingvsac/vsacsvsapiv2.html)
+
+Set the key in `rems-setup/.env`. This file is tracked, so keep your real key out of commits.
+
+```dotenv
+VSAC_API_KEY='paste-your-uts-api-key-here'
+```
+
+Docker Compose reads `.env` automatically when you run the commands from `rems-setup` and passes the key to both REMS Administrator containers. Run the startup command again after changing the key so Compose can recreate those containers with the new environment. An exported `VSAC_API_KEY` in your shell takes precedence over `.env`. [Docker Compose variable interpolation](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/)
+
 ## Running end-to-end tests
 
 We use Playwright for end-to-end testing, which automates running the full prototype environment.
