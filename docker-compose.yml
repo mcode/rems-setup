@@ -103,7 +103,7 @@ services:
 
   # Create pims admin container
   pims_remsadmin_mongo:
-    image: mongo
+    image: codexrems/mongo:latest
     container_name: rems_prod_pims-remsadmin-mongo
     ports:
       - '27017:27017'

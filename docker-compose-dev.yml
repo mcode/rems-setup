@@ -39,7 +39,9 @@ services:
       - "host.docker.internal:host-gateway"
 
   pims_remsadmin_mongo:
-    image: mongo
+    build:
+      context: .
+      dockerfile: Dockerfile.mongo
     container_name: rems_dev_pims-remsadmin-mongo
     ports:
       - '27017:27017'
