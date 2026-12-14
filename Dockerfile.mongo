@@ -1,5 +1,18 @@
-FROM mongo:latest
+# syntax=docker/dockerfile:1
+FROM --platform=$BUILDPLATFORM golang:1.27.5@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS helpers
+# gosu 1.20, rebuilt with the patched Go standard library.
+ADD --keep-git-dir=true https://github.com/tianon/gosu.git#29b939aa5bd4dc588af765b8248f6e39150d2565 /src/gosu
+WORKDIR /src/gosu
+ARG TARGETARCH
+RUN CGO_ENABLED=0 GOOS=linux GOARCH="$TARGETARCH" go build -mod=readonly -trimpath -ldflags="-d -w" -o /gosu .
+
+ADD https://github.com/nodeca/js-yaml.git#88b2753288c993361602747f4f1a372fedd1e95b /src/js-yaml
+
+FROM mongo:9.0.9@sha256:798193aa1672bb8afd04afd2d1cca5db88e9f2f4a269215e984fbb9ecebcdee5
+COPY --from=helpers --chmod=0755 /gosu /usr/local/bin/gosu
+COPY --from=helpers --chmod=0644 /src/js-yaml/dist/js-yaml.js /opt/js-yaml/dist/js-yaml.js
+COPY --from=helpers --chmod=0644 /src/js-yaml/package.json /opt/js-yaml/package.json
 
 ENV MONGO_INITDB_ROOT_USERNAME=mongo-user
 ENV MONGO_INITDB_ROOT_PASSWORD=mongo-password
-COPY ./mongo-init.js /docker-entrypoint-initdb.d/mongo-init.js
+COPY --chmod=0644 ./mongo-init.js /docker-entrypoint-initdb.d/mongo-init.js
