@@ -1,7 +1,7 @@
 # How to generate a test request
 
 1. Access the EHR gateway at <http://localhost:3000>. Click Launch with the default FHIR Server Endpoint, Client ID, and Scope values.
-2. You'll be redirected to <http://localhost:8180>. Authenticate with `alice` as the username and password. You'll then be redirected back to the EHR UI at <http://localhost:3000> to play the role of a prescriber.
+2. You'll be redirected to <http://localhost:8180>. Authenticate with `janedoe` as the username and `jane` as the password. You'll then be redirected back to the EHR UI at <http://localhost:3000> to play the role of a prescriber.
 3. Click **Select a Patient** in the middle of the page.
 4. Locate **John Snow** in the list of patients and click the "Select a medication request" dropdown.
 5. Locate **Turalio 200 MG Oral Capsule (Medication request: 2183126)**.
@@ -33,7 +33,7 @@
 20. Use the **Prescriber Enrollment Form** and **Prescriber Knowledge Assessment** links and
     repeat steps 10-12 to submit those ETASU requirements and see how the ETASU status changes in both the pharmacist UI
     and prescriber UI.
-21. Once all the REMS ETASU are met, return to <http://localhost:5050> as the pharmacist, and click **Verify Order** to move the prescription over to the **Verified Orders** tab. Click on the **Verified Orders** tab and click **Mark as Picked Up** to move the prescription over to the **Picked Up Orders** tab.
+21. Once all the REMS ETASU are met, return to <http://localhost:5050> as the pharmacist and login with username `jimpims` and passowrd `jim`, and click **Verify Order** to move the prescription over to the **Verified Orders** tab. Click on the **Verified Orders** tab and click **Mark as Picked Up** to move the prescription over to the **Picked Up Orders** tab.
 22. Return to the SMART on FHIR App launched in step 17, assume the prescriber role, and click **Check Pharmacy** to view the prescription status.
 23. Repeat step 20 to submit followup/monitoring requests via the **Patient Status Update Form**, on an as need basis. These forms can be submitted multiple times in the prototype, with each submission appearing as a distinct ETASU element.
 
