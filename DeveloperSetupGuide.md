@@ -301,14 +301,16 @@ If this is not configured, you will get errors like this:
 
 ### Start application using docker-sync
 
-The project uses docker-sync to start up and connect all the various Docker containers and networks. The single command
-below should build all images and start up all containers.
+From `rems-setup`, pull the Unison sync helper and start the stack. A successful Unison workflow run on `dev` publishes
+the `experimental` tag for Apple Silicon and Intel. The development services build locally from their Dockerfiles.
+If the package requires authentication, sign in to `ghcr.io` with an account that has package read access.
 
 _Note:_ Initial setup will take several minutes and spin up fans with high resource use. Be patient, future boots will
 be much quicker, quieter, and less resource intensive.
 
 ```bash
-docker-sync-stack start # This is the equivalent of running docker-sync start followed by docker-compose up
+docker pull ghcr.io/mcode/rems-unison:experimental
+docker-sync-stack start
 ```
 
 Watch the output until `rems_dev_test-ehr` has finished starting up, usually something like this:
@@ -330,7 +332,7 @@ rems_dev_test-ehr               | BUILD SUCCESSFUL
 > DOCKER_DEFAULT_PLATFORM=linux/arm64
 > ```
 >
-> When upgrading, let edits finish syncing, stop the stack, and run `docker-sync stop`. Use `docker-sync list` to identify and remove the stopped helper containers with `docker rm <name>`, keeping their named volumes. Then start the stack as usual.
+> When upgrading, let edits finish syncing, stop the stack, and run `docker-sync stop`. Use `docker-sync list` to identify and remove the stopped helper containers with `docker rm <name>`, keeping their named volumes. Pull the current `experimental` image, then start the stack as above.
 
 ### Debugging docker-sync application
 
@@ -395,7 +397,7 @@ You may need to first type <kbd>Control-C</kbd> to stop running the `docker-comp
 without sync functionality).
 
 ```bash
-docker-sync-stack start # If this command fails to run, running a second time usually fixes the issue
+docker-sync-stack start
 ```
 
 ### Useful docker-sync commands

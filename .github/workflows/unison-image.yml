@@ -7,7 +7,11 @@ on:
       - docker-sync.yml
       - .github/workflows/unison-image.yml
   push:
-    tags: ['unison/*']
+    branches: [dev]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -52,7 +56,7 @@ jobs:
           only-fixed: true
           severity-cutoff: medium
 
-      - name: Save the tested image for release
+      - name: Save the tested image for publishing
         if: github.event_name == 'push'
         run: docker save --platform "linux/${{ matrix.arch }}" "$IMAGE" -o "$RUNNER_TEMP/unison.tar"
 
@@ -74,7 +78,7 @@ jobs:
         with:
           pattern: unison-*
 
-      - name: Publish the tested images under one release tag
+      - name: Publish the multi-platform experimental image
         env:
           IMAGE: ghcr.io/mcode/rems-unison
           GH_TOKEN: ${{ github.token }}
@@ -84,5 +88,6 @@ jobs:
             skopeo copy --digestfile "$arch.digest" \
               "docker-archive:unison-$arch/unison.tar" "docker://$IMAGE:$GITHUB_SHA-$arch"
           done
-          docker buildx imagetools create -t "$IMAGE:${GITHUB_REF_NAME#unison/}" \
+          docker buildx imagetools create -t "$IMAGE:experimental" \
             "$IMAGE@$(cat amd64.digest)" "$IMAGE@$(cat arm64.digest)"
+          docker buildx imagetools inspect "$IMAGE:experimental"
