@@ -6,12 +6,15 @@ WORKDIR /src/gosu
 ARG TARGETARCH
 RUN CGO_ENABLED=0 GOOS=linux GOARCH="$TARGETARCH" go build -mod=readonly -trimpath -ldflags="-d -w" -o /gosu .
 
-ADD https://github.com/nodeca/js-yaml.git#88b2753288c993361602747f4f1a372fedd1e95b /src/js-yaml
-
 FROM mongo:9.0.9@sha256:798193aa1672bb8afd04afd2d1cca5db88e9f2f4a269215e984fbb9ecebcdee5
 COPY --from=helpers --chmod=0755 /gosu /usr/local/bin/gosu
-COPY --from=helpers --chmod=0644 /src/js-yaml/dist/js-yaml.js /opt/js-yaml/dist/js-yaml.js
-COPY --from=helpers --chmod=0644 /src/js-yaml/package.json /opt/js-yaml/package.json
+# Fetch only the files MongoDB uses from the pinned js-yaml commit.
+ADD --checksum=sha256:7564f8403dcd56e0bf6fa6ec7a7ce17f04786e4fd78bb3025556ca5383b1a4e9 --chmod=0644 \
+    https://raw.githubusercontent.com/nodeca/js-yaml/88b2753288c993361602747f4f1a372fedd1e95b/dist/js-yaml.js \
+    /opt/js-yaml/dist/js-yaml.js
+ADD --checksum=sha256:1f2f12126abf0d82d15d9097c6521b7151fdd0a64bf88bd43302e94d4104f757 --chmod=0644 \
+    https://raw.githubusercontent.com/nodeca/js-yaml/88b2753288c993361602747f4f1a372fedd1e95b/package.json \
+    /opt/js-yaml/package.json
 
 ENV MONGO_INITDB_ROOT_USERNAME=mongo-user
 ENV MONGO_INITDB_ROOT_PASSWORD=mongo-password

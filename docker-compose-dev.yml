@@ -268,6 +268,7 @@ services:
     volumes:
       - rems_dev_rems-intermediary-sync:/rems-intermediary:nocopy #  nocopy is important
       - rems_dev_rems-intermediary-nodeModules:/rems-intermediary/node_modules
+      - rems_dev_rems-intermediary-frontend-nodeModules:/rems-intermediary/frontend/node_modules
       - rems_dev_rems-intermediary-logs:/rems-intermediary/logs
     depends_on:
       pims_remsadmin_mongo:
@@ -316,4 +317,5 @@ volumes:
   rems_dev_rems-smart-on-fhir-nodeModules:
   rems_dev_rems-directory-nodeModules:
   rems_dev_rems-intermediary-nodeModules:
+  rems_dev_rems-intermediary-frontend-nodeModules:
   rems_dev_rems-intermediary-logs:
