@@ -12,7 +12,7 @@
 10. Click **Patient Enrollment Form** on the returned CDS card titled **Turalio REMS Patient Requirements**.
 11. A questionnaire will appear at <http://localhost:4040> in a new tab.
 12. Complete and submit the questionnaire via **Submit REMS Bundle**.
-    - 12a. For demonstrating an asynchronous workflow, partially complete the questionnaire and click **Save to EHR**.
+      - 12a. For demonstrating an asynchronous workflow, partially complete the questionnaire and click **Save to EHR**.
     - 12b. Visit the Patient Portal at <http://localhost:3000/#/patient-portal> as the patient.
     - 12c. Login with `johnsnow` as the username and `john` for the password.
     - 12d. Select the saved Questionnaire, complete it, and click **Save to EHR**.

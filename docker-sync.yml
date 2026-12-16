@@ -1,6 +1,8 @@
 version: "2"
 options:
   compose-file-path: './docker-compose-dev.yml'
+  native_osx_image: ghcr.io/mcode/rems-unison:2.52.1-r1
+  unison_image: ghcr.io/mcode/rems-unison:2.52.1-r1
 syncs: 
   rems_dev_test-ehr-sync:
     src: ../test-ehr
