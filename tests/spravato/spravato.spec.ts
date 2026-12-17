@@ -12,6 +12,7 @@ const monitoringForm = "Patient Monitoring Form";
 const requestGenerator =
   process.env.REQUEST_GENERATOR_URL || "http://localhost:3000";
 const pims = process.env.PIMS_URL || "http://localhost:5050";
+const translationEnabled = process.env.NCPDP_FHIR_TRANSLATION === "true";
 
 async function expectPrefill(page: Page, values: string[]) {
   await expect
@@ -193,6 +194,7 @@ test("Spravato enrollment unlocks monitoring and allows pharmacy pickup", async 
     denialReasonCode: "EM",
   });
   expect(denied.authorizationNumber).toBeFalsy();
+  if (translationEnabled) expect(denied.caseNumber).toBeFalsy();
   await expect(pharmacyPage.getByRole("alert")).toContainText(/patient.*enroll/i);
 
   const patient = await open(enrollmentForms[0], [
@@ -352,6 +354,10 @@ test("Spravato enrollment unlocks monitoring and allows pharmacy pickup", async 
     authorizationNumber: expect.stringMatching(/\S/),
     authorizationExpiration: expect.stringMatching(/\S/),
   });
+  if (translationEnabled) {
+    expect(approved.caseNumber).toBeTruthy();
+    expect(approved.authorizationNumber).toMatch(/^RDA-/);
+  }
   await pharmacyPage.getByRole("tab", { name: "Verified Orders" }).click();
   await expect(order.getByRole("cell", { name: "Approved", exact: true })).toBeVisible();
 
