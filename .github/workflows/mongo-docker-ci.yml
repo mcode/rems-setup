@@ -15,5 +15,24 @@ jobs:
       with:
         submodules: true
       
-    - name: Test Server Docker image Builds
-      run: docker build -f Dockerfile.mongo .
+    - name: Build MongoDB image
+      run: docker build -f Dockerfile.mongo -t rems-mongo-ci .
+
+    - name: Verify MongoDB initialization
+      run: |
+        container=$(docker run -d --rm --network none rems-mongo-ci)
+        trap 'docker stop "$container" >/dev/null' EXIT
+        for attempt in {1..30}; do
+          if docker logs "$container" 2>&1 | grep -F 'MongoDB init process complete' >/dev/null &&
+             docker exec "$container" mongosh --quiet \
+               'mongodb://mongo-user:mongo-password@127.0.0.1/admin?serverSelectionTimeoutMS=2000' \
+               --eval 'for (const name of ["pims","pims2","remsadmin","remsadmin2","remsintermediary"]) {
+                 const seeded = db.getSiblingDB(name);
+                 if (!seeded.getCollectionNames().includes(name + "-tmp") || seeded.getUsers().users.length !== 1) quit(1);
+               }'; then
+            exit 0
+          fi
+          sleep 2
+        done
+        docker logs "$container"
+        exit 1

@@ -1,0 +1,26 @@
+{
+  "name": "rems-mongo-shell",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.28.2",
+  "dependencies": {
+    "mongosh": "2.14.4"
+  },
+  "pnpm": {
+    "overrides": {
+      "mongodb": "7.10.1",
+      "js-beautify>glob": "14.0.9",
+      "editorconfig>minimatch": "11.0.15"
+    },
+    "onlyBuiltDependencies": [
+      "@mongodb-js/native-machine-id",
+      "cpu-features",
+      "glibc-version",
+      "kerberos",
+      "mongodb-client-encryption",
+      "mongodb-crypt-library-version",
+      "os-dns-native",
+      "ssh2"
+    ]
+  }
+}
