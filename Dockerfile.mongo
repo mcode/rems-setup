@@ -50,6 +50,20 @@ RUN rm -rf node_modules/.pnpm/prebuild-install@* \
 
 FROM mongo:9.0.9@sha256:798193aa1672bb8afd04afd2d1cca5db88e9f2f4a269215e984fbb9ecebcdee5 AS upstream
 
+# MongoDB needs libcurl's HTTP/TLS support. RTMP pulls in librtmp and GnuTLS.
+FROM --platform=$BUILDPLATFORM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS libcurl-source
+COPY --from=helpers /etc/ssl/certs/ca-certificates.crt /tmp/ubuntu-public-ca.pem
+COPY --chmod=0755 mongo-runtime/build-libcurl.sh /usr/local/bin/build-libcurl
+RUN --mount=type=secret,id=mongosh_build_ca build-libcurl fetch
+
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS libcurl-build
+COPY --from=libcurl-source /out /curl-source
+COPY --from=libcurl-source /usr/local/bin/build-libcurl /usr/local/bin/build-libcurl
+COPY --from=helpers /etc/ssl/certs/ca-certificates.crt /tmp/ubuntu-public-ca.pem
+ARG TARGETARCH
+RUN --mount=type=cache,id=mongo-libcurl-apt-${TARGETARCH},target=/var/cache/apt/archives,sharing=locked \
+    --mount=type=secret,id=mongosh_build_ca build-libcurl compile
+
 FROM --platform=$BUILDPLATFORM golang:1.27.5@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS runtime-files
 RUN apt-get update --error-on=any \
     && apt-get install -y --no-install-recommends jq zstd \
@@ -66,6 +80,7 @@ ADD https://github.com/canonical/chisel-releases.git#2e07b7ce5cf1dbbb69416d45827
 COPY mongo-runtime/numactl.yaml /resolute/slices/
 COPY --chmod=0755 mongo-runtime/write-package-inventory.sh /usr/local/bin/write-package-inventory
 ARG TARGETARCH
+# Keep the default OpenSSL provider used by REMS TLS.
 RUN --mount=type=cache,id=mongo-resolute-${TARGETARCH},target=/cut-cache \
     --mount=type=secret,id=mongosh_build_ca \
     if [ -f /run/secrets/mongosh_build_ca ]; then \
@@ -73,6 +88,8 @@ RUN --mount=type=cache,id=mongo-resolute-${TARGETARCH},target=/cut-cache \
         && export SSL_CERT_FILE=/tmp/mongo-build-ca.pem; \
     fi \
     && sed -i 's/^    components: \[main, universe\]$/    components: [main]/' /resolute/chisel.yaml \
+    && sed -i 's/libgnutls30t64_libs:/libssl3t64_libs:/' /resolute/slices/libldap2.yaml \
+    && sed -i '/^      openssl-provider-legacy_libs:$/d' /resolute/slices/libssl3t64.yaml \
     && install -d /runtime/var/lib/dpkg \
     && XDG_CACHE_HOME=/cut-cache chisel cut --release /resolute --root /runtime --arch "$TARGETARCH" \
         base-files_base base-files_release-info base-files_chisel \
@@ -80,11 +97,12 @@ RUN --mount=type=cache,id=mongo-resolute-${TARGETARCH},target=/cut-cache \
         coreutils_cat coreutils_chmod coreutils_chown coreutils_conditions \
         coreutils_env coreutils_head coreutils_id-bin coreutils_ls-bin coreutils_rm-bin \
         coreutils_sleep coreutils_stat coreutils_tail coreutils_uname \
-        ca-certificates_data libcurl4t64_libs libgssapi-krb5-2_libs libstdc++6_libs \
-        openssl_config openssl-provider-legacy_libs netbase_config numactl_bins tzdata_zoneinfo \
+        ca-certificates_data libbrotli1_libs libidn2-0_libs libldap2_libs libnghttp2-14_libs \
+        libpsl5t64_libs libssh2-1t64_libs libssl3t64_libs libzstd1_libs zlib1g_libs \
+        libgssapi-krb5-2_libs libstdc++6_libs \
+        openssl_config netbase_config numactl_bins tzdata_zoneinfo \
     && write-package-inventory /cut-cache /runtime \
     && dpkg --compare-versions "$(dpkg-query --admindir=/runtime/var/lib/dpkg -W -f='${Version}' "libc6:$TARGETARCH")" ge 2.43-2ubuntu2.8 \
-    && dpkg --compare-versions "$(dpkg-query --admindir=/runtime/var/lib/dpkg -W -f='${Version}' "libcurl4t64:$TARGETARCH")" ge 8.18.0-1ubuntu2.9 \
     && install -d /runtime/docker-entrypoint-initdb.d /runtime/usr/local/bin \
     && install -d -o 999 -g 999 /runtime/data/db /runtime/data/configdb \
     && ln -s bash /runtime/usr/bin/sh \
@@ -99,7 +117,14 @@ ADD --checksum=sha256:1f2f12126abf0d82d15d9097c6521b7151fdd0a64bf88bd43302e94d41
     https://raw.githubusercontent.com/nodeca/js-yaml/88b2753288c993361602747f4f1a372fedd1e95b/package.json \
     /tmp/mongo-js-yaml-package.json
 RUN --mount=from=upstream,source=/,target=/upstream \
-    install -D -m 0644 /tmp/mongo-js-yaml.js /runtime/opt/js-yaml/dist/js-yaml.js \
+    --mount=from=libcurl-build,source=/out,target=/curl-package \
+    dpkg-deb --root-owner-group --build /curl-package /tmp/libcurl4t64.deb \
+    && dpkg-deb --extract /tmp/libcurl4t64.deb /runtime \
+    && printf 'Status: install ok installed\n' >> /runtime/var/lib/dpkg/status \
+    && dpkg-deb --field /tmp/libcurl4t64.deb >> /runtime/var/lib/dpkg/status \
+    && printf '\n' >> /runtime/var/lib/dpkg/status \
+    && ! grep -Eq '^Package: (libgnutls30t64|librtmp1|openssl-provider-legacy)$' /runtime/var/lib/dpkg/status \
+    && install -D -m 0644 /tmp/mongo-js-yaml.js /runtime/opt/js-yaml/dist/js-yaml.js \
     && install -m 0644 /tmp/mongo-js-yaml-package.json /runtime/opt/js-yaml/package.json \
     && grep -E '^(root|mongodb):' /upstream/etc/passwd > /runtime/etc/passwd \
     && grep -E '^(root|mongodb):' /upstream/etc/group > /runtime/etc/group \
