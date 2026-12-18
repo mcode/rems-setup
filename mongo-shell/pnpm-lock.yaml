@@ -8,6 +8,16 @@ overrides:
   mongodb: 7.10.1
   js-beautify>glob: 14.0.9
   editorconfig>minimatch: 11.0.15
+  '@mongosh/cli-repl>acorn-numeric-separator': '-'
+  fetch-blob>node-domexception: '-'
+
+patchedDependencies:
+  '@mongosh/cli-repl@2.14.4':
+    hash: 48929bf1ec3119c5b76d6312fc4a04cac36494cef1018a68e4e8267621375506
+    path: patches/mongosh-cli-repl.patch
+  fetch-blob@3.2.0:
+    hash: 6696d6455a37d27f13ef64634bb383379747eb310509532469ccd90433d9492e
+    path: patches/fetch-blob.patch
 
 importers:
 
@@ -375,13 +385,6 @@ packages:
   acorn-class-fields@1.0.0:
     resolution: {integrity: sha512-l+1FokF34AeCXGBHkrXFmml9nOIRI+2yBnBpO5MaVAaTIJ96irWLtcCxX+7hAp6USHFCe+iyyBB4ZhxV807wmA==}
     engines: {node: '>=4.8.2'}
-    peerDependencies:
-      acorn: ^6 || ^7 || ^8
-
-  acorn-numeric-separator@0.3.6:
-    resolution: {integrity: sha512-jUr5esgChu4k7VzesH/Nww3EysuyGJJcTEEiXqILUFKpO96PNyEXmK21M6nE0TSqGA1PeEg1MzgqJaoFsn9JMw==}
-    engines: {node: '>=4.8.2'}
-    deprecated: acorn>=7.4 supports numeric separators
     peerDependencies:
       acorn: ^6 || ^7 || ^8
 
@@ -1278,11 +1281,6 @@ packages:
   node-cache@5.1.2:
     resolution: {integrity: sha512-t1QzWwnk4sjLWaQAS8CHgOJ+RAfmHpxFWmc36IWTiWHQfs0w5JDMBS1b1ZxQteo0vVVuWJvIUKHDkkeK7vIGCg==}
     engines: {node: '>= 8.0.0'}
-
-  node-domexception@1.0.0:
-    resolution: {integrity: sha512-/jKZoMpw0F8GRwl4/eLROPA3cfcXtLApP0QzLmUT/HuPCZWyB7IY9ZrMeKw2O/nFIqPQB3PVM9aYm0F312AXDQ==}
-    engines: {node: '>=10.5.0'}
-    deprecated: Use your platform's native DOMException instead
 
   node-fetch@3.3.2:
     resolution: {integrity: sha512-dRB78srN/l6gqWulah9SrxeYnxeddIG30+GOqK/9OlLVyLg3HPnr6SqOWTWOXKRwC2eGYCkZ59NNuSgvSrpgOA==}
@@ -2258,7 +2256,7 @@ snapshots:
       - supports-color
       - zod
 
-  '@mongosh/cli-repl@2.14.4(@aws-sdk/credential-providers@3.1192.0)(@mongodb-js/oidc-plugin@2.3.0)(gcp-metadata@7.0.1)(kerberos@7.1.0)(mongodb-client-encryption@7.2.2)(mongodb@7.10.1(@aws-sdk/credential-providers@3.1192.0)(gcp-metadata@7.0.1)(kerberos@7.1.0)(mongodb-client-encryption@7.2.2)(socks@2.8.11))(socks@2.8.11)(zod@4.6.7)':
+  '@mongosh/cli-repl@2.14.4(patch_hash=48929bf1ec3119c5b76d6312fc4a04cac36494cef1018a68e4e8267621375506)(@aws-sdk/credential-providers@3.1192.0)(@mongodb-js/oidc-plugin@2.3.0)(gcp-metadata@7.0.1)(kerberos@7.1.0)(mongodb-client-encryption@7.2.2)(mongodb@7.10.1(@aws-sdk/credential-providers@3.1192.0)(gcp-metadata@7.0.1)(kerberos@7.1.0)(mongodb-client-encryption@7.2.2)(socks@2.8.11))(socks@2.8.11)(zod@4.6.7)':
     dependencies:
       '@mongodb-js/device-id': 0.4.25
       '@mongodb-js/devtools-proxy-support': 0.7.36(kerberos@7.1.0)
@@ -2280,7 +2278,6 @@ snapshots:
       '@mongosh/types': 5.4.4(@mongodb-js/oidc-plugin@2.3.0)(mongodb-log-writer@3.0.10)(mongodb@7.10.1(@aws-sdk/credential-providers@3.1192.0)(gcp-metadata@7.0.1)(kerberos@7.1.0)(mongodb-client-encryption@7.2.2)(socks@2.8.11))
       acorn: 8.19.2
       acorn-class-fields: 1.0.0(acorn@8.19.2)
-      acorn-numeric-separator: 0.3.6(acorn@8.19.2)
       acorn-private-methods: 1.0.0(acorn@8.19.2)
       acorn-static-class-features: 1.0.0(acorn@8.19.2)
       ansi-escape-sequences: 5.1.2
@@ -2533,10 +2530,6 @@ snapshots:
     dependencies:
       acorn: 8.19.2
       acorn-private-class-elements: 1.0.0(acorn@8.19.2)
-
-  acorn-numeric-separator@0.3.6(acorn@8.19.2):
-    dependencies:
-      acorn: 8.19.2
 
   acorn-private-class-elements@1.0.0(acorn@8.19.2):
     dependencies:
@@ -3022,9 +3015,8 @@ snapshots:
     dependencies:
       format: 0.2.2
 
-  fetch-blob@3.2.0:
+  fetch-blob@3.2.0(patch_hash=6696d6455a37d27f13ef64634bb383379747eb310509532469ccd90433d9492e):
     dependencies:
-      node-domexception: 1.0.0
       web-streams-polyfill: 3.3.3
 
   file-uri-to-path@1.0.0:
@@ -3049,7 +3041,7 @@ snapshots:
 
   formdata-polyfill@4.0.10:
     dependencies:
-      fetch-blob: 3.2.0
+      fetch-blob: 3.2.0(patch_hash=6696d6455a37d27f13ef64634bb383379747eb310509532469ccd90433d9492e)
 
   forwarded@0.2.0: {}
 
@@ -3489,7 +3481,7 @@ snapshots:
 
   mongosh@2.14.4(@aws-sdk/credential-providers@3.1192.0)(@mongodb-js/oidc-plugin@2.3.0)(gcp-metadata@7.0.1)(kerberos@7.1.0)(mongodb-client-encryption@7.2.2)(mongodb@7.10.1(@aws-sdk/credential-providers@3.1192.0)(gcp-metadata@7.0.1)(kerberos@7.1.0)(mongodb-client-encryption@7.2.2)(socks@2.8.11))(socks@2.8.11)(zod@4.6.7):
     dependencies:
-      '@mongosh/cli-repl': 2.14.4(@aws-sdk/credential-providers@3.1192.0)(@mongodb-js/oidc-plugin@2.3.0)(gcp-metadata@7.0.1)(kerberos@7.1.0)(mongodb-client-encryption@7.2.2)(mongodb@7.10.1(@aws-sdk/credential-providers@3.1192.0)(gcp-metadata@7.0.1)(kerberos@7.1.0)(mongodb-client-encryption@7.2.2)(socks@2.8.11))(socks@2.8.11)(zod@4.6.7)
+      '@mongosh/cli-repl': 2.14.4(patch_hash=48929bf1ec3119c5b76d6312fc4a04cac36494cef1018a68e4e8267621375506)(@aws-sdk/credential-providers@3.1192.0)(@mongodb-js/oidc-plugin@2.3.0)(gcp-metadata@7.0.1)(kerberos@7.1.0)(mongodb-client-encryption@7.2.2)(mongodb@7.10.1(@aws-sdk/credential-providers@3.1192.0)(gcp-metadata@7.0.1)(kerberos@7.1.0)(mongodb-client-encryption@7.2.2)(socks@2.8.11))(socks@2.8.11)(zod@4.6.7)
     transitivePeerDependencies:
       - '@aws-sdk/credential-providers'
       - '@mongodb-js/oidc-plugin'
@@ -3532,12 +3524,10 @@ snapshots:
     dependencies:
       clone: 2.1.2
 
-  node-domexception@1.0.0: {}
-
   node-fetch@3.3.2:
     dependencies:
       data-uri-to-buffer: 4.0.1
-      fetch-blob: 3.2.0
+      fetch-blob: 3.2.0(patch_hash=6696d6455a37d27f13ef64634bb383379747eb310509532469ccd90433d9492e)
       formdata-polyfill: 4.0.10
 
   node-releases@2.0.69: {}
