@@ -41,7 +41,14 @@ on:
 
 jobs:
   test:
+    name: Playwright (SCRIPT-to-FHIR translation ${{ matrix.translation }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        translation: ['false', 'true']
+    env:
+      NCPDP_FHIR_TRANSLATION: ${{ matrix.translation }}
     steps:
       - name: Checkout rems-setup
         uses: actions/checkout@v4
@@ -172,9 +179,28 @@ jobs:
         run: npx playwright test tests/spravato
         working-directory: ./rems-setup
 
+      - name: Verify the REMS pharmacy protocol
+        working-directory: ./rems-setup
+        shell: bash
+        run: |
+          logs="$(docker compose -f docker-compose-local-build.yml logs --no-color rems-intermediary)"
+          if [[ "$NCPDP_FHIR_TRANSLATION" == "true" ]]; then
+            grep -F '[NCPDP-FHIR]' <<< "$logs" | grep -F 'operation=$rems-etasu '
+            grep -F '[NCPDP-FHIR]' <<< "$logs" | grep -F 'operation=$rems-rda '
+            grep -F '[NCPDP-FHIR]' <<< "$logs" | grep -F 'result=Denied reason=EM '
+            grep -F '[NCPDP-FHIR]' <<< "$logs" | grep -F 'result=Approved '
+          else
+            grep -F 'Forwarding REMSInitiationRequest to REMS Admin:' <<< "$logs"
+            grep -F 'Forwarding REMSRequest to REMS Admin:' <<< "$logs"
+            if grep -Fq '[NCPDP-FHIR]' <<< "$logs"; then
+              echo 'The intermediary translated a request while translation was disabled.'
+              exit 1
+            fi
+          fi
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: playwright-report
+          name: playwright-report-translation-${{ matrix.translation }}
           path: ./rems-setup/playwright-report/
           retention-days: 30

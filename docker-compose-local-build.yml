@@ -154,6 +154,9 @@ services:
       BACKEND_PORT: 5051
       REACT_APP_PIMS_BACKEND_PORT: 5051
       PHARMACY_ID: Pharmacy123
+      PHARMACY_NPI: "${PIMS_PHARMACY_NPI:-1234567893}"
+      PHARMACY_NCPDP_ID: "${PIMS_PHARMACY_NCPDP_ID:-Pharmacy123}"
+      NCPDP_FHIR_TRANSLATION: "${NCPDP_FHIR_TRANSLATION:-false}"
       PHARMACY_NAME: PIMS Pharmacy A
       REMS_ADMIN_FHIR_URL: http://rems-administrator:8090/4_0_0
       REMS_ADMIN_2_FHIR_URL: http://rems-administrator2:8095/4_0_0
@@ -184,6 +187,9 @@ services:
       BACKEND_PORT: 5151
       REACT_APP_PIMS_BACKEND_PORT: 5151
       PHARMACY_ID: Pharmacy456
+      PHARMACY_NPI: "${PIMS2_PHARMACY_NPI:-}"
+      PHARMACY_NCPDP_ID: "${PIMS2_PHARMACY_NCPDP_ID:-Pharmacy456}"
+      NCPDP_FHIR_TRANSLATION: "${NCPDP_FHIR_TRANSLATION:-false}"
       PHARMACY_NAME: PIMS Pharmacy B
       REMS_ADMIN_FHIR_URL: http://rems-administrator:8090/4_0_0
       REMS_ADMIN_2_FHIR_URL: http://rems-administrator2:8095/4_0_0
@@ -212,6 +218,9 @@ services:
       REMS_ADMIN_HOOK_PATH: http://rems-administrator:8090/cds-services/rems-
       REMS_ADMIN_FHIR_PATH: http://rems-administrator:8090/4_0_0
       REMS_ADMIN_NCPDP_PATH: http://rems-administrator:8090
+      NCPDP_FHIR_TRANSLATION: "${NCPDP_FHIR_TRANSLATION:-false}"
+      TRANSLATION_LOG_PAYLOADS: "${TRANSLATION_LOG_PAYLOADS:-false}"
+      TRANSLATION_PHARMACY_IDS: '${TRANSLATION_PHARMACY_IDS:-}'
       DIRECTORY_SERVICE_URL: http://rems-directory:3323
       SPL_ZIP_FILE_NAME: TESTDATA_Docker_rems_document_and_rems_indexing_spl_files.zip
       EHR_BASE_URL: http://test-ehr:8080/test-ehr
