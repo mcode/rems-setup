@@ -10,7 +10,9 @@
     "overrides": {
       "mongodb": "7.10.1",
       "js-beautify>glob": "14.0.9",
-      "editorconfig>minimatch": "11.0.15"
+      "editorconfig>minimatch": "11.0.15",
+      "@mongosh/cli-repl>acorn-numeric-separator": "-",
+      "fetch-blob>node-domexception": "-"
     },
     "onlyBuiltDependencies": [
       "@mongodb-js/native-machine-id",
@@ -21,6 +23,10 @@
       "mongodb-crypt-library-version",
       "os-dns-native",
       "ssh2"
-    ]
+    ],
+    "patchedDependencies": {
+      "@mongosh/cli-repl@2.14.4": "patches/mongosh-cli-repl.patch",
+      "fetch-blob@3.2.0": "patches/fetch-blob.patch"
+    }
   }
 }
