@@ -48,39 +48,86 @@ RUN rm -rf node_modules/.pnpm/prebuild-install@* \
     && rm -f node_modules/.modules.yaml node_modules/.pnpm-workspace-state-v1.json \
         node_modules/.pnpm/lock.yaml
 
-FROM mongo:9.0.9@sha256:798193aa1672bb8afd04afd2d1cca5db88e9f2f4a269215e984fbb9ecebcdee5
-# Apply Resolute security updates published after the pinned MongoDB image.
-RUN apt-get update --error-on=any \
-    && apt-get install -y --no-install-recommends --only-upgrade \
-        bsdutils dpkg gcc-16-base jq libblkid1 libc-bin \
-        libc-gconv-modules-extra libc6 libcurl4t64 libgcc-s1 libjq1 libmount1 \
-        libsmartcols1 libstdc++6 libuuid1 libzstd1 login login.defs mount \
-        passwd perl-base rust-coreutils tar util-linux \
-    && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libc6)" ge 2.43-2ubuntu2.8 \
-    && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libcurl4t64)" ge 8.18.0-1ubuntu2.9 \
-    && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' passwd)" ge 1:4.17.4-2ubuntu3.2 \
-    && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' perl-base)" ge 5.40.1-7ubuntu0.7 \
-    && apt-get install -y --purge --no-install-recommends gpgv-from-sq gpgv- \
-    && test ! -e /usr/bin/gpgv-g10code \
-    && rm -rf /var/lib/apt/lists/*
+FROM mongo:9.0.9@sha256:798193aa1672bb8afd04afd2d1cca5db88e9f2f4a269215e984fbb9ecebcdee5 AS upstream
 
-# The compiled shell contains a driver below the security fix threshold.
-# The official npm shell release supports the patched driver in the lockfile.
-RUN apt-get purge -y mongodb-mongosh
+FROM --platform=$BUILDPLATFORM golang:1.27.5@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS runtime-files
+RUN apt-get update --error-on=any \
+    && apt-get install -y --no-install-recommends jq zstd \
+    && rm -rf /var/lib/apt/lists/*
+# Canonical Chisel v1.5.1 with HTTPS for the signed Ubuntu archive.
+ADD https://github.com/canonical/chisel.git#0a817bd22133d928ff8c3f3fcd5241ca877cbe06 /src/chisel
+RUN --mount=type=cache,target=/go/pkg/mod \
+    cd /src/chisel \
+    && sed -i -E 's,http://((archive|ports|old-releases)\.ubuntu\.com)/,https://\1/,g' internal/archive/archive.go \
+    && ! grep -E 'http://(archive|ports|old-releases)\.ubuntu\.com' internal/archive/archive.go \
+    && go build -mod=readonly -trimpath -o /usr/local/bin/chisel ./cmd/chisel
+# Canonical's Ubuntu 26.04 slice definitions.
+ADD https://github.com/canonical/chisel-releases.git#2e07b7ce5cf1dbbb69416d4582763044575e5511 /resolute
+COPY mongo-runtime/numactl.yaml /resolute/slices/
+COPY --chmod=0755 mongo-runtime/write-package-inventory.sh /usr/local/bin/write-package-inventory
+ARG TARGETARCH
+RUN --mount=type=cache,id=mongo-resolute-${TARGETARCH},target=/cut-cache \
+    --mount=type=secret,id=mongosh_build_ca \
+    if [ -f /run/secrets/mongosh_build_ca ]; then \
+        cat /etc/ssl/certs/ca-certificates.crt /run/secrets/mongosh_build_ca > /tmp/mongo-build-ca.pem \
+        && export SSL_CERT_FILE=/tmp/mongo-build-ca.pem; \
+    fi \
+    && sed -i 's/^    components: \[main, universe\]$/    components: [main]/' /resolute/chisel.yaml \
+    && install -d /runtime/var/lib/dpkg \
+    && XDG_CACHE_HOME=/cut-cache chisel cut --release /resolute --root /runtime --arch "$TARGETARCH" \
+        base-files_base base-files_release-info base-files_chisel \
+        bash_bins findutils_find grep_bins jq_bins \
+        coreutils_cat coreutils_chmod coreutils_chown coreutils_conditions \
+        coreutils_env coreutils_head coreutils_id-bin coreutils_ls-bin coreutils_rm-bin \
+        coreutils_sleep coreutils_stat coreutils_tail coreutils_uname \
+        ca-certificates_data libcurl4t64_libs libgssapi-krb5-2_libs libstdc++6_libs \
+        openssl_config openssl-provider-legacy_libs netbase_config numactl_bins tzdata_zoneinfo \
+    && write-package-inventory /cut-cache /runtime \
+    && dpkg --compare-versions "$(dpkg-query --admindir=/runtime/var/lib/dpkg -W -f='${Version}' "libc6:$TARGETARCH")" ge 2.43-2ubuntu2.8 \
+    && dpkg --compare-versions "$(dpkg-query --admindir=/runtime/var/lib/dpkg -W -f='${Version}' "libcurl4t64:$TARGETARCH")" ge 8.18.0-1ubuntu2.9 \
+    && install -d /runtime/docker-entrypoint-initdb.d /runtime/usr/local/bin \
+    && install -d -o 999 -g 999 /runtime/data/db /runtime/data/configdb \
+    && ln -s bash /runtime/usr/bin/sh \
+    && ln -s /opt/js-yaml/dist/js-yaml.js /runtime/js-yaml.js \
+    && ln -s /opt/mongosh/node_modules/mongosh/bin/mongosh.js /runtime/usr/local/bin/mongosh \
+    && rm -f /tmp/mongo-build-ca.pem
+# Fetch only the files MongoDB uses from the pinned js-yaml commit.
+ADD --checksum=sha256:7564f8403dcd56e0bf6fa6ec7a7ce17f04786e4fd78bb3025556ca5383b1a4e9 \
+    https://raw.githubusercontent.com/nodeca/js-yaml/88b2753288c993361602747f4f1a372fedd1e95b/dist/js-yaml.js \
+    /tmp/mongo-js-yaml.js
+ADD --checksum=sha256:1f2f12126abf0d82d15d9097c6521b7151fdd0a64bf88bd43302e94d4104f757 \
+    https://raw.githubusercontent.com/nodeca/js-yaml/88b2753288c993361602747f4f1a372fedd1e95b/package.json \
+    /tmp/mongo-js-yaml-package.json
+RUN --mount=from=upstream,source=/,target=/upstream \
+    install -D -m 0644 /tmp/mongo-js-yaml.js /runtime/opt/js-yaml/dist/js-yaml.js \
+    && install -m 0644 /tmp/mongo-js-yaml-package.json /runtime/opt/js-yaml/package.json \
+    && grep -E '^(root|mongodb):' /upstream/etc/passwd > /runtime/etc/passwd \
+    && grep -E '^(root|mongodb):' /upstream/etc/group > /runtime/etc/group \
+    && cp /upstream/etc/mongod.conf.orig /upstream/etc/nsswitch.conf /runtime/etc/ \
+    && awk 'BEGIN {RS=""; ORS="\n\n"} /^Package: mongodb-(org-server|org-mongos|database-tools)\n/' \
+        /upstream/var/lib/dpkg/status >> /runtime/var/lib/dpkg/status \
+    && sed -e 's/^dpkgArch="$(dpkg --print-architecture)"$/dpkgArch="$(uname -m)"/' \
+        -e 's/^\([[:space:]]*\)amd64)/\1x86_64)/' -e 's/^\([[:space:]]*\)arm64)/\1aarch64)/' \
+        -e 's/ps "$(< "$pidfile")" \&> \/dev\/null/kill -0 "$(< "$pidfile")" 2> \/dev\/null/' \
+        /upstream/usr/local/bin/docker-entrypoint.sh > /runtime/usr/local/bin/docker-entrypoint.sh \
+    && grep -Fq 'dpkgArch="$(uname -m)"' /runtime/usr/local/bin/docker-entrypoint.sh \
+    && grep -Fq 'kill -0 "$(< "$pidfile")"' /runtime/usr/local/bin/docker-entrypoint.sh \
+    && chmod 0755 /runtime/usr/local/bin/docker-entrypoint.sh
+
+FROM scratch
+COPY --from=runtime-files /runtime/ /
+COPY --from=upstream /usr/bin/mongod /usr/bin/mongos /usr/bin/
 COPY --from=shell /usr/local/bin/node /usr/local/bin/node
 COPY --from=shell /opt/mongosh/node_modules /opt/mongosh/node_modules
-RUN ln -s /opt/mongosh/node_modules/mongosh/bin/mongosh.js /usr/local/bin/mongosh
 
 COPY --from=helpers --chmod=0755 /gosu /usr/local/bin/gosu
 COPY --from=database-tools /tools/ /usr/bin/
-# Fetch only the files MongoDB uses from the pinned js-yaml commit.
-ADD --checksum=sha256:7564f8403dcd56e0bf6fa6ec7a7ce17f04786e4fd78bb3025556ca5383b1a4e9 --chmod=0644 \
-    https://raw.githubusercontent.com/nodeca/js-yaml/88b2753288c993361602747f4f1a372fedd1e95b/dist/js-yaml.js \
-    /opt/js-yaml/dist/js-yaml.js
-ADD --checksum=sha256:1f2f12126abf0d82d15d9097c6521b7151fdd0a64bf88bd43302e94d4104f757 --chmod=0644 \
-    https://raw.githubusercontent.com/nodeca/js-yaml/88b2753288c993361602747f4f1a372fedd1e95b/package.json \
-    /opt/js-yaml/package.json
 
+ENV HOME=/data/db
 ENV MONGO_INITDB_ROOT_USERNAME=mongo-user
 ENV MONGO_INITDB_ROOT_PASSWORD=mongo-password
 COPY --chmod=0644 ./mongo-init.js /docker-entrypoint-initdb.d/mongo-init.js
+EXPOSE 27017
+VOLUME ["/data/db", "/data/configdb"]
+ENTRYPOINT ["docker-entrypoint.sh"]
+CMD ["mongod"]
